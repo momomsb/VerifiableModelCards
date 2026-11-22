@@ -23,7 +23,8 @@ export function isBytes32Hex(value: string): value is Bytes32Hex {
   return BYTES32_REGEX.test(value)
 }
 
-function bufferToHex(buffer: ArrayBuffer): Bytes32Hex {
+/** Convertit des octets bruts en chaîne "0x" + hexadécimal minuscule. */
+export function bufferToHex(buffer: ArrayBuffer): Bytes32Hex {
   const hex = Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('')
   return `0x${hex}`
 }
