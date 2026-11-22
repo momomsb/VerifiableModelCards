@@ -29,34 +29,57 @@ export interface ModelCardInput {
   limitations?: string
   /** SHA-256 du fichier de poids, calculé dans le navigateur. */
   weightsHash: Bytes32Hex
+  /** ID du dataset dans le registre, s'il est déjà enregistré. */
+  datasetId?: bigint
   /** SHA-256 du dataset d'entraînement, s'il est connu. */
   datasetHash?: Bytes32Hex
 }
 
-interface CardMetadata {
-  schemaVersion: string
-  /** Date ISO 8601 de génération par le backend. */
-  generatedAt: string
-}
+/*
+ * Cards telles qu'elles sont publiées (JSON, clés en snake_case comme côté FastAPI).
+ * Les champs optionnels absents valent null.
+ */
 
-export interface DatasetCard extends DatasetCardInput, CardMetadata {
+export interface DatasetCard {
   kind: 'dataset'
+  schema_version: string
+  /** Date ISO 8601 de génération par le backend. */
+  generated_at: string
+  name: string
+  description: string
+  license: string
+  source: string | null
+  data_sha256: Bytes32Hex
 }
 
-export interface ModelCard extends ModelCardInput, CardMetadata {
+export interface ModelCard {
   kind: 'model'
+  schema_version: string
+  /** Date ISO 8601 de génération par le backend. */
+  generated_at: string
+  name: string
+  version: string
+  description: string
+  license: string
+  intended_use: string | null
+  limitations: string | null
+  weights_sha256: Bytes32Hex
+  /**
+   * ID du dataset dans le registre. null si le dataset est enregistré en même temps que
+   * le modèle (son ID n'existe pas encore) : le lien fiable est alors le datasetId on-chain.
+   */
+  dataset_id: number | null
+  dataset_sha256: Bytes32Hex | null
 }
 
 export interface GeneratedCard<T> {
   /** Card validée par le backend. */
   card: T
   /**
-   * Texte JSON exact de la card, tel qu'il est servi à `uri`.
-   * C'est CE texte qu'on hache (sha256Text) pour obtenir le cardHash.
+   * Texte JSON exact de la card : c'est le contenu du fichier que l'utilisateur télécharge
+   * puis publie, et c'est CE texte qu'on hache (sha256Text) pour obtenir le cardHash.
    */
   json: string
-  /** URL où la card est publiée (devient le cardURI enregistré sur la blockchain). */
-  uri: string
 }
 
 /** Résultat de GET /models?search=... */
@@ -69,13 +92,14 @@ export interface ModelSummary {
 }
 
 export interface ApiService {
+  /** Valide et met en forme la card ; c'est ensuite l'utilisateur qui la publie (GitHub, IPFS...). */
   generateDatasetCard(input: DatasetCardInput): Promise<GeneratedCard<DatasetCard>>
   generateModelCard(input: ModelCardInput): Promise<GeneratedCard<ModelCard>>
   /** Recherche par nom, version ou hash. Requête vide = tous les modèles. */
   searchModels(query: string): Promise<ModelSummary[]>
   /**
-   * Télécharge le texte brut d'une card depuis son cardURI, pour le re-hacher
-   * et le comparer au cardHash enregistré.
+   * Télécharge le texte brut d'une card depuis son cardURI (https://, ipfs://), pour le
+   * re-hacher et le comparer au cardHash attendu.
    */
   fetchCard(uri: string): Promise<string>
 }

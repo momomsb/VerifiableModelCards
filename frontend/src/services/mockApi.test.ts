@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bytes32Hex } from '../lib/hash.ts'
 import type { ModelCardInput } from './api.ts'
 import { createMockApi } from './mockApi.ts'
@@ -16,36 +16,42 @@ const modelInput: ModelCardInput = {
 }
 
 describe('createMockApi : génération de cards', () => {
-  it('génère une card de modèle publiée à une URI lisible par fetchCard', async () => {
+  it('génère une model card en snake_case sans la publier', async () => {
     const api = createMockApi({ now: () => NOW })
-    const { card, json, uri } = await api.generateModelCard(modelInput)
+    const { card, json } = await api.generateModelCard({ ...modelInput, datasetId: 3n, datasetHash: h('d') })
 
     expect(card).toEqual({
       kind: 'model',
-      schemaVersion: '1.0',
-      generatedAt: '2026-11-22T10:00:00.000Z',
-      ...modelInput,
+      schema_version: '1.0',
+      generated_at: '2026-11-22T10:00:00.000Z',
+      name: 'iris-classifier',
+      version: '1.0.0',
+      description: 'Classifieur de fleurs',
+      license: 'MIT',
+      intended_use: null,
+      limitations: null,
+      weights_sha256: h('a'),
+      dataset_id: 3,
+      dataset_sha256: h('d'),
     })
-    expect(JSON.parse(json)).toEqual(card)
-    await expect(api.fetchCard(uri)).resolves.toBe(json)
+    expect(json).toBe(JSON.stringify(card, null, 2))
+    expect(card).not.toHaveProperty('uri')
   })
 
-  it('génère une card de dataset', async () => {
-    const api = createMockApi()
-    const { card } = await api.generateDatasetCard({
-      name: 'Iris',
+  it('met dataset_id à null pour un dataset pas encore enregistré', async () => {
+    const { card } = await createMockApi().generateModelCard({ ...modelInput, datasetHash: h('d') })
+    expect(card).toMatchObject({ dataset_id: null, dataset_sha256: h('d') })
+  })
+
+  it('génère une dataset card et supprime les espaces superflus', async () => {
+    const { card } = await createMockApi().generateDatasetCard({
+      name: ' Iris ',
       description: '150 fleurs',
       license: 'CC-BY-4.0',
+      source: '  ',
       dataHash: h('d'),
     })
-    expect(card.kind).toBe('dataset')
-  })
-
-  it('attribue une URI différente à chaque card', async () => {
-    const api = createMockApi()
-    const a = await api.generateModelCard(modelInput)
-    const b = await api.generateModelCard(modelInput)
-    expect(a.uri).not.toBe(b.uri)
+    expect(card).toMatchObject({ kind: 'dataset', name: 'Iris', source: null, data_sha256: h('d') })
   })
 
   it('renvoie une erreur 422 détaillée pour une card invalide', async () => {
@@ -64,21 +70,44 @@ describe('createMockApi : génération de cards', () => {
     )
   })
 
-  it('accepte une card sans datasetHash mais refuse un datasetHash mal formé', async () => {
+  it('accepte une card sans datasetHash mais refuse un datasetHash ou un datasetId invalide', async () => {
     const api = createMockApi()
     await expect(api.generateModelCard(modelInput)).resolves.toBeDefined()
     await expect(
       api.generateModelCard({ ...modelInput, datasetHash: 'abc' as Bytes32Hex }),
     ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
+    await expect(api.generateModelCard({ ...modelInput, datasetId: 0n })).rejects.toMatchObject({
+      issues: [expect.objectContaining({ field: 'datasetId' })],
+    })
   })
 })
 
-describe('createMockApi : fetchCard', () => {
-  it('renvoie NOT_FOUND (404) pour une URI inconnue', async () => {
+describe('createMockApi : publication et fetchCard', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('publishCard sert le texte exact à une URI mock:// unique', async () => {
+    const api = createMockApi()
+    const a = await api.publishCard('{"a":1}')
+    const b = await api.publishCard('{"a":1}')
+    expect(a).toMatch(/^mock:\/\/cards\/\d+\.json$/)
+    expect(a).not.toBe(b)
+    await expect(api.fetchCard(a)).resolves.toBe('{"a":1}')
+  })
+
+  it('renvoie NOT_FOUND (404) pour une URI mock inconnue', async () => {
     await expect(createMockApi().fetchCard('mock://cards/99.json')).rejects.toMatchObject({
       code: 'NOT_FOUND',
       status: 404,
     })
+  })
+
+  it('télécharge réellement les autres URI (https, ipfs)', async () => {
+    const fetch = vi.fn(async () => new Response('{"vraie":"card"}'))
+    vi.stubGlobal('fetch', fetch)
+    await expect(createMockApi().fetchCard('https://example.org/card.json')).resolves.toBe('{"vraie":"card"}')
+    expect(fetch).toHaveBeenCalledWith('https://example.org/card.json', { cache: 'no-store' })
   })
 })
 

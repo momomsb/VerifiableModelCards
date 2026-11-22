@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_RPC_URL: string
   readonly VITE_API_URL: string
   readonly VITE_EXPLORER_URL: string
+  readonly VITE_IPFS_GATEWAY?: string
   readonly VITE_USE_MOCKS?: string
 }
 

@@ -1,9 +1,156 @@
+import { useState } from 'react'
 import { PageHeader } from '../components/PageHeader.tsx'
+import { DatasetStep } from '../components/publish/DatasetStep.tsx'
+import { ModelStep } from '../components/publish/ModelStep.tsx'
+import { PublicationStep, type CardToPublish } from '../components/publish/PublicationStep.tsx'
+import { RegistrationStep } from '../components/publish/RegistrationStep.tsx'
+import { Stepper } from '../components/publish/Stepper.tsx'
+import { primaryButton, secondaryButton } from '../components/styles.ts'
+import {
+  isLocked,
+  isStepComplete,
+  STEP_LABELS,
+  maxReachableStep,
+  usePublishWizard,
+  type WizardState,
+  type WizardStep,
+} from '../hooks/usePublishWizard.ts'
+import {
+  cardFileName,
+  errorMessage,
+  getApi,
+  getDemoCardHost,
+  getRegistry,
+  type ApiService,
+  type CardHost,
+  type RegistryService,
+} from '../services/index.ts'
+
+type Services = { ok: true; registry: RegistryService; api: ApiService; cardHost: CardHost | null } | { ok: false; message: string }
+
+function loadServices(): Services {
+  try {
+    return { ok: true, registry: getRegistry(), api: getApi(), cardHost: getDemoCardHost() }
+  } catch (error) {
+    return { ok: false, message: errorMessage(error) }
+  }
+}
 
 export function Publish() {
+  const [services] = useState(loadServices)
+
   return (
-    <PageHeader title="Publier un modèle">
-      <p>Enregistrez l'empreinte d'un modèle, de sa model card et de son dataset sur Sepolia.</p>
-    </PageHeader>
+    <>
+      <PageHeader title="Publier un modèle">
+        <p>
+          Enregistrez l'empreinte d'un modèle, de sa model card et de son dataset sur Sepolia. Vos fichiers restent sur
+          votre ordinateur : seules leurs empreintes SHA-256 sont envoyées.
+        </p>
+      </PageHeader>
+      {services.ok ? (
+        <PublishWizard {...services} />
+      ) : (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-900">
+          {services.message}
+        </p>
+      )}
+    </>
   )
+}
+
+function PublishWizard({ registry, api, cardHost }: { registry: RegistryService; api: ApiService; cardHost: CardHost | null }) {
+  const [state, dispatch] = usePublishWizard()
+  const { step } = state
+  const locked = isLocked(state)
+  const goTo = (target: WizardStep) => dispatch({ type: 'goTo', step: target })
+
+  return (
+    <div>
+      <Stepper current={step} reachable={maxReachableStep(state)} onSelect={goTo} disabled={locked} />
+      <h2 className="sr-only">
+        Étape {step} : {STEP_LABELS[step]}
+      </h2>
+
+      {step === 1 && (
+        <DatasetStep
+          registry={registry}
+          api={api}
+          dataset={state.dataset}
+          onChange={(dataset) => dispatch({ type: 'setDataset', dataset })}
+        />
+      )}
+      {step === 2 && state.dataset && (
+        <ModelStep
+          registry={registry}
+          api={api}
+          dataset={state.dataset}
+          model={state.model}
+          onChange={(model) => dispatch({ type: 'setModel', model })}
+        />
+      )}
+      {step === 3 && (
+        <PublicationStep
+          api={api}
+          cards={cardsToPublish(state)}
+          published={state.published}
+          onPublished={(card, value) => dispatch({ type: 'setPublished', card, value })}
+          cardHost={cardHost}
+        />
+      )}
+      {step === 4 && (
+        <RegistrationStep
+          registry={registry}
+          state={state}
+          onTxUpdate={(tx, txState) => dispatch({ type: 'txUpdate', tx, state: txState })}
+          onReset={() => dispatch({ type: 'reset' })}
+        />
+      )}
+
+      {step < 4 && (
+        <div className="mt-8 flex justify-between gap-3 border-t border-slate-200 pt-6">
+          <button
+            type="button"
+            onClick={() => goTo((step - 1) as WizardStep)}
+            disabled={step === 1 || locked}
+            className={secondaryButton}
+          >
+            Précédent
+          </button>
+          <button
+            type="button"
+            onClick={() => goTo((step + 1) as WizardStep)}
+            disabled={!isStepComplete(state, step) || locked}
+            className={primaryButton}
+          >
+            Suivant : {STEP_LABELS[(step + 1) as WizardStep]}
+          </button>
+        </div>
+      )}
+      {step === 4 && !locked && (
+        <div className="mt-8 border-t border-slate-200 pt-6">
+          <button type="button" onClick={() => goTo(3)} className={secondaryButton}>
+            Précédent
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Cards à publier : la model card, plus la dataset card si le dataset est nouveau. */
+function cardsToPublish({ dataset, model }: WizardState): CardToPublish[] {
+  const cards: CardToPublish[] = []
+  if (dataset?.kind === 'new') {
+    cards.push({
+      kind: 'dataset',
+      label: 'Dataset card',
+      fileName: cardFileName('dataset', dataset.draft.card.name),
+      draft: dataset.draft,
+    })
+  }
+  if (model) {
+    const { card } = model.draft
+    cards.push({ kind: 'model', label: 'Model card', fileName: cardFileName('model', card.name, card.version), draft: model.draft })
+  }
+  return cards
 }

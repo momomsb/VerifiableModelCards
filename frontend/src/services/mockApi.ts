@@ -9,12 +9,15 @@ import {
   type ModelCardInput,
   type ValidationIssue,
 } from './api.ts'
+import { fetchCardOverHttp } from './cardFetch.ts'
 import type { MockRegistry } from './mockRegistry.ts'
 
 /*
  * Implémentation factice du backend FastAPI, en mémoire.
- * Les cards générées sont « publiées » à une URI mock://cards/<n>.json, lisible
- * ensuite par fetchCard. La recherche porte sur les modèles du registre mock.
+ * Comme le vrai backend, il valide et met en forme les cards sans les publier.
+ * `publishCard` simule l'hébergement (GitHub, IPFS...) à une URI mock://cards/<n>.json.
+ * fetchCard lit les URI mock:// en mémoire et télécharge réellement les autres (https, ipfs).
+ * La recherche porte sur les modèles du registre mock.
  */
 
 export const MOCK_CARD_SCHEMA_VERSION = '1.0'
@@ -28,6 +31,18 @@ export interface MockApiOptions {
   now?: () => Date
   /** Cards déjà publiées : URI -> texte JSON exact. */
   initialCards?: Record<string, string>
+}
+
+/** ApiService + hébergement simulé des cards, réservé au mode mock. */
+export interface MockApi extends ApiService {
+  /** Publie le texte exact d'une card et renvoie son URI mock://. */
+  publishCard(json: string): Promise<string>
+}
+
+/** Champ optionnel du formulaire : chaîne vide → null dans la card. */
+function optional(value: string | undefined): string | null {
+  const trimmed = value?.trim() ?? ''
+  return trimmed === '' ? null : trimmed
 }
 
 function required(value: string | undefined, field: string, issues: ValidationIssue[]): void {
@@ -52,7 +67,7 @@ function throwIfInvalid(issues: ValidationIssue[]): void {
   }
 }
 
-export function createMockApi(options: MockApiOptions = {}): ApiService {
+export function createMockApi(options: MockApiOptions = {}): MockApi {
   const latencyMs = options.latencyMs ?? 0
   const now = options.now ?? (() => new Date())
   const published = new Map<string, string>(Object.entries(options.initialCards ?? {})) // uri -> json
@@ -62,11 +77,8 @@ export function createMockApi(options: MockApiOptions = {}): ApiService {
     return latencyMs > 0 ? new Promise((resolve) => setTimeout(resolve, latencyMs)) : Promise.resolve()
   }
 
-  function publish<T>(card: T): GeneratedCard<T> {
-    const json = JSON.stringify(card, null, 2)
-    const uri = `mock://cards/${++cardCount}.json`
-    published.set(uri, json)
-    return { card, json, uri }
+  function generated<T>(card: T): GeneratedCard<T> {
+    return { card, json: JSON.stringify(card, null, 2) }
   }
 
   return {
@@ -81,11 +93,15 @@ export function createMockApi(options: MockApiOptions = {}): ApiService {
 
       const card: DatasetCard = {
         kind: 'dataset',
-        schemaVersion: MOCK_CARD_SCHEMA_VERSION,
-        generatedAt: now().toISOString(),
-        ...input,
+        schema_version: MOCK_CARD_SCHEMA_VERSION,
+        generated_at: now().toISOString(),
+        name: input.name.trim(),
+        description: input.description.trim(),
+        license: input.license.trim(),
+        source: optional(input.source),
+        data_sha256: input.dataHash,
       }
-      return publish(card)
+      return generated(card)
     },
 
     async generateModelCard(input: ModelCardInput) {
@@ -97,15 +113,33 @@ export function createMockApi(options: MockApiOptions = {}): ApiService {
       required(input.license, 'license', issues)
       hash(input.weightsHash, 'weightsHash', issues)
       hash(input.datasetHash, 'datasetHash', issues, true)
+      if (input.datasetId !== undefined && input.datasetId <= 0n) {
+        issues.push({ field: 'datasetId', message: 'Identifiant de dataset attendu (entier ≥ 1).' })
+      }
       throwIfInvalid(issues)
 
       const card: ModelCard = {
         kind: 'model',
-        schemaVersion: MOCK_CARD_SCHEMA_VERSION,
-        generatedAt: now().toISOString(),
-        ...input,
+        schema_version: MOCK_CARD_SCHEMA_VERSION,
+        generated_at: now().toISOString(),
+        name: input.name.trim(),
+        version: input.version.trim(),
+        description: input.description.trim(),
+        license: input.license.trim(),
+        intended_use: optional(input.intendedUse),
+        limitations: optional(input.limitations),
+        weights_sha256: input.weightsHash,
+        dataset_id: input.datasetId === undefined ? null : Number(input.datasetId),
+        dataset_sha256: input.datasetHash ?? null,
       }
-      return publish(card)
+      return generated(card)
+    },
+
+    async publishCard(json: string) {
+      await wait()
+      const uri = `mock://cards/${++cardCount}.json`
+      published.set(uri, json)
+      return uri
     },
 
     async searchModels(query: string) {
@@ -129,6 +163,7 @@ export function createMockApi(options: MockApiOptions = {}): ApiService {
     },
 
     async fetchCard(uri: string) {
+      if (!uri.startsWith('mock://')) return fetchCardOverHttp(uri)
       await wait()
       const json = published.get(uri)
       if (json === undefined) {

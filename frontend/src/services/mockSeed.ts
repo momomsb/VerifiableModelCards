@@ -30,10 +30,10 @@ export const DEMO_HASHES = {
   irisV1Weights: '0x4b0bc9aae92417dc68d49980e0af8963a5ce8d8ddd5cd51f65385d64ba5b9eaa',
   sentimentWeights: '0x585aefe3726135c1ad71066b4019de2d0563278e2e7875b21b6e436e41d16c41',
   unknownWeights: '0xe910299214e74424e8593f5e991ad4d9f6e54a30c88e3d74b598aae1f7f4e6a1',
-  irisDataCard: '0x8efe663c63cb01c6cf0c6028553e0d42ad6fe1aa44350d10940fd7f412e5fe17',
-  irisV09Card: '0xf8abaf36a58eb8c74f16620337b6e486adcfdd4706d544a2397d9908da2cf149',
-  irisV1Card: '0x6863f01d32dabad4b1f2545e569b93f386ba1791b6c246b02fead22ee8fe2ae8',
-  sentimentCard: '0x805eb4236f1e1a9b3367ab9fdc1f328ece06d1461d64f969885374662ce46fff',
+  irisDataCard: '0xebb9ee342e3fc0e09e6c946d0e0c35e775a4e0606d7addf7e4e6b13c7e9c3878',
+  irisV09Card: '0x746814f3d00741410f3bae329704e7abad0801433741107ced835fcdf05c9ce4',
+  irisV1Card: '0x9137b9a3eed28d4a42c14edaf04bdc8a8308c87316fd48bef96edbe72d98dff0',
+  sentimentCard: '0xc47d6b79c8302c0e8f3145cbcc46e0b8ea17c3be8d4d388548dcb520f442504d',
 } as const satisfies Record<string, Bytes32Hex>
 
 const H = DEMO_HASHES
@@ -42,40 +42,43 @@ const toJson = (card: DatasetCard | ModelCard): string => JSON.stringify(card, n
 
 const irisDataCard: DatasetCard = {
   kind: 'dataset',
-  schemaVersion: '1.0',
-  generatedAt: '2026-10-01T09:00:00.000Z',
+  schema_version: '1.0',
+  generated_at: '2026-10-01T09:00:00.000Z',
   name: 'Iris (démo)',
   description: 'Extrait du jeu de données Iris de Fisher : mesures de fleurs et espèce.',
   license: 'CC-BY-4.0',
   source: 'UCI Machine Learning Repository',
-  dataHash: H.irisData,
+  data_sha256: H.irisData,
 }
 
 const irisCard = (version: string, weightsHash: Bytes32Hex, generatedAt: string): ModelCard => ({
   kind: 'model',
-  schemaVersion: '1.0',
-  generatedAt,
+  schema_version: '1.0',
+  generated_at: generatedAt,
   name: 'iris-classifier',
   version,
   description: "Classifieur d'espèces d'iris à partir de quatre mesures.",
   license: 'MIT',
-  intendedUse: 'Démonstration pédagogique.',
+  intended_use: 'Démonstration pédagogique.',
   limitations: 'Entraîné sur 150 exemples seulement.',
-  weightsHash,
-  datasetHash: H.irisData,
+  weights_sha256: weightsHash,
+  dataset_id: 1,
+  dataset_sha256: H.irisData,
 })
 
 const sentimentCard: ModelCard = {
   kind: 'model',
-  schemaVersion: '1.0',
-  generatedAt: '2026-11-10T16:45:00.000Z',
+  schema_version: '1.0',
+  generated_at: '2026-11-10T16:45:00.000Z',
   name: 'sentiment-fr',
   version: '1.0.0',
   description: 'Analyse de sentiment de textes en français.',
   license: 'Apache-2.0',
-  intendedUse: 'Avis clients.',
+  intended_use: 'Avis clients.',
   limitations: 'Non évalué sur des textes médicaux ou juridiques.',
-  weightsHash: H.sentimentWeights,
+  weights_sha256: H.sentimentWeights,
+  dataset_id: null,
+  dataset_sha256: null,
 }
 
 /** Texte JSON exact de chaque card, tel qu'il a été haché lors de la publication. */
