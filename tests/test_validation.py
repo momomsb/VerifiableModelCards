@@ -15,12 +15,14 @@ EXAMPLES = ROOT / "examples"
 def test_model_card_example_is_valid():
     raw = (EXAMPLES / "model_card.example.json").read_bytes()
     result = validate_card_bytes(raw, "model")
+    print(result.valid, result.errors)
     assert result.valid, result.errors
 
 
 def test_dataset_card_example_is_valid():
     raw = (EXAMPLES / "dataset_card.example.json").read_bytes()
     result = validate_card_bytes(raw, "dataset")
+    print(result.valid, result.errors)
     assert result.valid, result.errors
 
 
@@ -29,6 +31,7 @@ def test_missing_required_field_is_rejected():
     del card["license"]
     raw = json.dumps(card).encode("utf-8")
     result = validate_card_bytes(raw, "model")
+    print(result.valid, result.errors)
     assert not result.valid
     assert any("license" in e for e in result.errors)
 
@@ -38,6 +41,7 @@ def test_invalid_hash_format_is_rejected():
     card["model"]["weights_sha256"] = "not-a-valid-hash"
     raw = json.dumps(card).encode("utf-8")
     result = validate_card_bytes(raw, "model")
+    print(result.valid, result.errors)
     assert not result.valid
 
 
