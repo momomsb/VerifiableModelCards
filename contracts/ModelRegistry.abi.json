@@ -1,0 +1,167 @@
+[
+  {
+    "type": "function", "name": "registerDataset", "stateMutability": "nonpayable",
+    "inputs": [
+      {"name": "dataHash", "type": "bytes32"},
+      {"name": "cardHash", "type": "bytes32"},
+      {"name": "cardURI", "type": "string"},
+      {"name": "name", "type": "string"}
+    ],
+    "outputs": [{"name": "", "type": "uint256"}]
+  },
+  {
+    "type": "function", "name": "registerModel", "stateMutability": "nonpayable",
+    "inputs": [
+      {"name": "weightsHash", "type": "bytes32"},
+      {"name": "cardHash", "type": "bytes32"},
+      {"name": "cardURI", "type": "string"},
+      {"name": "name", "type": "string"},
+      {"name": "version", "type": "string"},
+      {"name": "datasetId", "type": "uint256"},
+      {"name": "parentId", "type": "uint256"}
+    ],
+    "outputs": [{"name": "", "type": "uint256"}]
+  },
+  {
+    "type": "function", "name": "attest", "stateMutability": "nonpayable",
+    "inputs": [
+      {"name": "modelId", "type": "uint256"},
+      {"name": "reportHash", "type": "bytes32"},
+      {"name": "reportURI", "type": "string"}
+    ],
+    "outputs": []
+  },
+  {
+    "type": "function", "name": "deprecate", "stateMutability": "nonpayable",
+    "inputs": [
+      {"name": "modelId", "type": "uint256"},
+      {"name": "reason", "type": "string"}
+    ],
+    "outputs": []
+  },
+  {
+    "type": "function", "name": "grantRole", "stateMutability": "nonpayable",
+    "inputs": [{"name": "role", "type": "bytes32"}, {"name": "account", "type": "address"}],
+    "outputs": []
+  },
+  {
+    "type": "function", "name": "revokeRole", "stateMutability": "nonpayable",
+    "inputs": [{"name": "role", "type": "bytes32"}, {"name": "account", "type": "address"}],
+    "outputs": []
+  },
+  {
+    "type": "function", "name": "hasRole", "stateMutability": "view",
+    "inputs": [{"name": "role", "type": "bytes32"}, {"name": "account", "type": "address"}],
+    "outputs": [{"name": "", "type": "bool"}]
+  },
+  {
+    "type": "function", "name": "AUDITOR_ROLE", "stateMutability": "view",
+    "inputs": [], "outputs": [{"name": "", "type": "bytes32"}]
+  },
+  {
+    "type": "function", "name": "verifyModel", "stateMutability": "view",
+    "inputs": [{"name": "weightsHash", "type": "bytes32"}],
+    "outputs": [{"name": "", "type": "uint256"}]
+  },
+  {
+    "type": "function", "name": "datasetIdByHash", "stateMutability": "view",
+    "inputs": [{"name": "", "type": "bytes32"}],
+    "outputs": [{"name": "", "type": "uint256"}]
+  },
+  {
+    "type": "function", "name": "modelIdByWeightsHash", "stateMutability": "view",
+    "inputs": [{"name": "", "type": "bytes32"}],
+    "outputs": [{"name": "", "type": "uint256"}]
+  },
+  {
+    "type": "function", "name": "datasets", "stateMutability": "view",
+    "inputs": [{"name": "", "type": "uint256"}],
+    "outputs": [
+      {"name": "dataHash", "type": "bytes32"},
+      {"name": "cardHash", "type": "bytes32"},
+      {"name": "cardURI", "type": "string"},
+      {"name": "name", "type": "string"},
+      {"name": "creator", "type": "address"},
+      {"name": "timestamp", "type": "uint256"}
+    ]
+  },
+  {
+    "type": "function", "name": "models", "stateMutability": "view",
+    "inputs": [{"name": "", "type": "uint256"}],
+    "outputs": [
+      {"name": "weightsHash", "type": "bytes32"},
+      {"name": "cardHash", "type": "bytes32"},
+      {"name": "cardURI", "type": "string"},
+      {"name": "name", "type": "string"},
+      {"name": "version", "type": "string"},
+      {"name": "datasetId", "type": "uint256"},
+      {"name": "parentId", "type": "uint256"},
+      {"name": "creator", "type": "address"},
+      {"name": "timestamp", "type": "uint256"},
+      {"name": "deprecated", "type": "bool"}
+    ]
+  },
+  {
+    "type": "function", "name": "getModel", "stateMutability": "view",
+    "inputs": [{"name": "modelId", "type": "uint256"}],
+    "outputs": [
+      {"name": "weightsHash", "type": "bytes32"},
+      {"name": "cardHash", "type": "bytes32"},
+      {"name": "cardURI", "type": "string"},
+      {"name": "name", "type": "string"},
+      {"name": "version", "type": "string"},
+      {"name": "datasetId", "type": "uint256"},
+      {"name": "parentId", "type": "uint256"},
+      {"name": "creator", "type": "address"},
+      {"name": "timestamp", "type": "uint256"},
+      {"name": "deprecated", "type": "bool"}
+    ]
+  },
+  {
+    "type": "function", "name": "getAttestations", "stateMutability": "view",
+    "inputs": [{"name": "modelId", "type": "uint256"}],
+    "outputs": [
+      {
+        "name": "", "type": "tuple[]",
+        "components": [
+          {"name": "auditor", "type": "address"},
+          {"name": "reportHash", "type": "bytes32"},
+          {"name": "reportURI", "type": "string"},
+          {"name": "timestamp", "type": "uint256"}
+        ]
+      }
+    ]
+  },
+  {
+    "type": "event", "name": "DatasetRegistered", "anonymous": false,
+    "inputs": [
+      {"name": "id", "type": "uint256", "indexed": true},
+      {"name": "dataHash", "type": "bytes32", "indexed": false},
+      {"name": "creator", "type": "address", "indexed": true}
+    ]
+  },
+  {
+    "type": "event", "name": "ModelRegistered", "anonymous": false,
+    "inputs": [
+      {"name": "id", "type": "uint256", "indexed": true},
+      {"name": "weightsHash", "type": "bytes32", "indexed": false},
+      {"name": "datasetId", "type": "uint256", "indexed": false},
+      {"name": "creator", "type": "address", "indexed": true}
+    ]
+  },
+  {
+    "type": "event", "name": "ModelAttested", "anonymous": false,
+    "inputs": [
+      {"name": "modelId", "type": "uint256", "indexed": true},
+      {"name": "auditor", "type": "address", "indexed": true},
+      {"name": "reportHash", "type": "bytes32", "indexed": false}
+    ]
+  },
+  {
+    "type": "event", "name": "ModelDeprecated", "anonymous": false,
+    "inputs": [
+      {"name": "modelId", "type": "uint256", "indexed": true},
+      {"name": "reason", "type": "string", "indexed": false}
+    ]
+  }
+]

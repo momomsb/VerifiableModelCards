@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0",
+  "name": "iris-dataset",
+  "source": "https://archive.ics.uci.edu/dataset/53/iris",
+  "collection_method": "Mesures manuelles publiées par R.A. Fisher (1936)",
+  "size": "150 lignes, 4 features",
+  "license": "CC0",
+  "preprocessing": "Normalisation min-max, suppression des doublons",
+  "data_sha256": "373f805eece3ee0fe4e4baaee9da161b22f5bc1d318261d25522420df9d35b3e"
+}
