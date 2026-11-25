@@ -27,10 +27,13 @@ Le backend ne fait que : (1) valider des cards JSON, (2) lire des fonctions
 
 ```bash
 cd vmc-backend
-python3 -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv 
+ .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env   # puis renseigner RPC_URL et CONTRACT_ADDRESS
+Copy-Item .env.example .env   # puis renseigner RPC_URL et CONTRACT_ADDRESS
+
 ```
+- `conftest.py ` :pytest charge toujours les conftest.py avant les tests
 
 ### Brancher le vrai contrat
 
