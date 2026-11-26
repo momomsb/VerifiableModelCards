@@ -26,7 +26,7 @@ Le backend ne fait que : (1) valider des cards JSON, (2) lire des fonctions
 ## Installation
 
 ```bash
-cd vmc-backend
+cd backend
 python3 -m venv .venv 
  .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -39,10 +39,8 @@ Copy-Item .env.example .env   # puis renseigner RPC_URL et CONTRACT_ADDRESS
 
 1. Récupérez l'adresse de déploiement et l'ABI exportée par Remix
    (`ModelRegistry.sol` → onglet "Compile" → "ABI").
-2. Remplacez `contracts/ModelRegistry.abi.json` par cet export exact.
-   **Le fichier fourni ici est reconstruit à la main depuis le cahier des
-   charges, uniquement pour que le backend tourne dès maintenant — à
-   remplacer dès que le contrat est compilé.**
+2. Recopiez `../smartcontract/ModelRegistry.abi.json` (référence) vers
+   `contracts/ModelRegistry.abi.json`. Ne modifiez jamais la copie à la main.
 3. Renseignez `CONTRACT_ADDRESS` dans `.env`.
 
 ## Lancer l'API
@@ -106,7 +104,7 @@ Règles de validation choisies :
 ## Arborescence
 
 ```
-vmc-backend/
+backend/
 ├── app/
 │   ├── config.py       # réglages (RPC, adresse contrat, chemins)
 │   ├── hashing.py       # SHA-256 fichier/bytes, conversions bytes32
@@ -117,7 +115,7 @@ vmc-backend/
 │   └── main.py         # routes FastAPI
 ├── cli/vmc.py          # CLI (hash, verify, validate-card, show)
 ├── schemas/            # JSON Schema des cards
-├── contracts/          # ABI du contrat (à remplacer par l'export Remix)
+├── contracts/          # copie de l'ABI de référence (../smartcontract/)
 ├── examples/           # cards d'exemple valides
 ├── tests/              # tests pytest (hashing + validation)
 ├── requirements.txt
