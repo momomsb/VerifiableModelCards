@@ -1,0 +1,118 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://verifiablemodelcards.local/schemas/model_card.schema.json",
+  "title": "ModelCard",
+  "description": "Schéma de validation pour une model card VerifiableModelCards (cf. cahier des charges §5.2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "name",
+    "version",
+    "intended_use",
+    "model",
+    "training_data",
+    "metrics",
+    "license"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Version du schéma de card, ex: \"1.0\".",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "name": {
+      "type": "string",
+      "description": "Identifiant lisible du modèle (utilisé pour la recherche BF9).",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "version": {
+      "type": "string",
+      "description": "Version sémantique du modèle, ex: \"1.0.0\".",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "intended_use": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "out_of_scope_use": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "framework", "weights_file", "weights_sha256"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Famille/architecture du modèle, ex: RandomForestClassifier."
+        },
+        "framework": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Framework utilisé, ex: scikit-learn, pytorch."
+        },
+        "weights_file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nom du fichier de poids, ex: model.pkl."
+        },
+        "weights_sha256": {
+          "type": "string",
+          "description": "Empreinte SHA-256 des poids, calculée localement (BF3). Doit correspondre à weightsHash on-chain.",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "training_data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataset_id", "dataset_sha256"],
+      "properties": {
+        "dataset_id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Identifiant on-chain du dataset (datasets mapping), doit exister avant l'enregistrement du modèle."
+        },
+        "dataset_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Doit être identique au dataHash enregistré pour ce dataset_id."
+        }
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "value"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "value": { "type": "number" },
+          "test_set": { "type": "string" }
+        }
+      }
+    },
+    "limitations": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "parent_id": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Optionnel : identifiant du modèle parent si cette card décrit une nouvelle version (UC4). 0 ou absent = pas de parent."
+    }
+  }
+}

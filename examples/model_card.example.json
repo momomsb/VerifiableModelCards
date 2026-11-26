@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "name": "iris-classifier",
+  "version": "1.0.0",
+  "intended_use": "Classification pédagogique des espèces d'iris",
+  "out_of_scope_use": "Toute décision ayant un impact sur des personnes",
+  "model": {
+    "type": "RandomForestClassifier",
+    "framework": "scikit-learn",
+    "weights_file": "model.pkl",
+    "weights_sha256": "96f44834cc109a7178d26a43bd0ac98751577428957e6d5980c3de3bf572836f"
+  },
+  "training_data": {
+    "dataset_id": 1,
+    "dataset_sha256": "373f805eece3ee0fe4e4baaee9da161b22f5bc1d318261d25522420df9d35b3e"
+  },
+  "metrics": [
+    { "name": "accuracy", "value": 0.95, "test_set": "iris_test" }
+  ],
+  "limitations": "Petit jeu de données, non représentatif",
+  "license": "MIT"
+}
