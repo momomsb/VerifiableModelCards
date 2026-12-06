@@ -104,7 +104,7 @@ export interface GeneratedCard<T> {
   json: string
 }
 
-/** Résultat de GET /models?search=... */
+/** Résumé d'un modèle : GET /models?search=... et RegistryService.getModels(). */
 export interface ModelSummary {
   id: bigint
   name: string

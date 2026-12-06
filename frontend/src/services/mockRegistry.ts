@@ -160,6 +160,18 @@ export function createMockRegistry(options: MockRegistryOptions = {}): MockRegis
       return read(() => models.get(id) ?? null)
     },
 
+    async getModels() {
+      return read(() =>
+        [...models.values()].map(({ id, name, version, weightsHash, deprecated }) => ({
+          id,
+          name,
+          version,
+          weightsHash,
+          deprecated,
+        })),
+      )
+    },
+
     async getDataset(id) {
       return read(() => datasets.get(id) ?? null)
     },

@@ -5,6 +5,7 @@ const LINKS = [
   { to: '/', label: 'Accueil', end: true },
   { to: '/publish', label: 'Publier', end: false },
   { to: '/verify', label: 'Vérifier', end: false },
+  { to: '/models', label: 'Modèles', end: false },
 ] as const
 
 function linkClass({ isActive }: { isActive: boolean }): string {
@@ -22,7 +23,7 @@ export function Navbar() {
             <img src="/favicon.svg" alt="" className="size-8" />
             VerifiableModelCards
           </Link>
-          <nav aria-label="Navigation principale" className="flex items-center gap-6">
+          <nav aria-label="Navigation principale" className="flex items-center gap-5">
             {LINKS.map(({ to, label, end }) => (
               <NavLink key={to} to={to} end={end} className={linkClass}>
                 {label}

@@ -52,7 +52,7 @@ src/
   contracts/    ABI ModelRegistry.json (exportée depuis Remix)
   hooks/        hooks React (useWallet, ...)
   lib/          utilitaires purs (hash SHA-256, ...)
-  pages/        Home, Publish, Verify, ModelDetail, DatasetDetail
+  pages/        Home, Publish, Verify, Models, ModelDetail, DatasetDetail
   services/     accès au contrat (registry) et au backend (api), mocks
   test/         configuration Vitest
 ```

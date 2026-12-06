@@ -1,4 +1,5 @@
 import { isBytes32Hex, type Bytes32Hex } from '../lib/hash.ts'
+import type { ModelSummary } from './api.ts'
 
 /*
  * Contrat ModelRegistry (Sepolia) : types et interface du service.
@@ -104,6 +105,8 @@ export interface RegistryService {
   verifyModel(weightsHash: Bytes32Hex): Promise<bigint>
   /** null si l'ID n'existe pas. */
   getModel(id: bigint): Promise<ModelRecord | null>
+  /** Résumé de tous les modèles, par ID croissant. Lu dans le contrat, sans backend ni événements. */
+  getModels(): Promise<ModelSummary[]>
   /** null si l'ID n'existe pas. */
   getDataset(id: bigint): Promise<DatasetRecord | null>
   /** ID du dataset dont les données ont ce hash, 0n si inconnu. */

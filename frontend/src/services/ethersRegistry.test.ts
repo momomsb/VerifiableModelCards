@@ -69,7 +69,7 @@ describe('createEthersRegistry : écritures sans portefeuille', () => {
 describe.skipIf(!process.env.VMC_SEPOLIA)('createEthersRegistry : lecture du contrat déployé (Sepolia)', () => {
   const registry = createEthersRegistry({
     address: '0x378bfB121EE5B84c88729091c192ef9b6b27e8aD',
-    readProvider: new JsonRpcProvider('https://ethereum-sepolia-rpc.publicnode.com', 11155111, { staticNetwork: true }),
+    readProvider: new JsonRpcProvider('https://sepolia.gateway.tenderly.co', 11155111, { staticNetwork: true }),
     deployBlock: 12224771,
     getWallet: () => null,
   })
@@ -77,6 +77,11 @@ describe.skipIf(!process.env.VMC_SEPOLIA)('createEthersRegistry : lecture du con
   it('un hash inconnu renvoie 0n', async () => {
     await expect(registry.verifyModel(`0x${'ab'.repeat(32)}`)).resolves.toBe(0n)
     await expect(registry.datasetIdByHash(`0x${'ab'.repeat(32)}`)).resolves.toBe(0n)
+  })
+
+  it('liste les modèles par ID croissant', async () => {
+    const models = await registry.getModels()
+    expect(models[0]).toMatchObject({ id: 1n, name: 'iris-classifier', version: '1.0.0' })
   })
 
   it('un ID inexistant renvoie null / [] (revert « unknown … » intercepté)', async () => {

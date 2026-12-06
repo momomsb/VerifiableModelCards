@@ -12,6 +12,7 @@ import {
 import abi from '../contracts/ModelRegistry.json'
 import type { Bytes32Hex } from '../lib/hash.ts'
 import { SEPOLIA_CHAIN_ID } from '../lib/network.ts'
+import type { ModelSummary } from './api.ts'
 import {
   RegistryError,
   assertBytes32,
@@ -212,6 +213,20 @@ export function createEthersRegistry(options: EthersRegistryOptions): RegistrySe
         deprecated: m.deprecated,
         deprecationReason: deprecated instanceof EventLog ? String(deprecated.args.reason) : '',
       }
+    },
+
+    async getModels(): Promise<ModelSummary[]> {
+      return read(async () => {
+        // Les IDs se suivent de 1 à modelCount : on lit chaque modèle, en parallèle.
+        const count = Number(await reader.modelCount())
+        const ids = Array.from({ length: count }, (_, index) => BigInt(index + 1))
+        return Promise.all(
+          ids.map(async (id) => {
+            const m = await reader.getModel(id)
+            return { id, name: m.name, version: m.version, weightsHash: toHash(m.weightsHash), deprecated: m.deprecated }
+          }),
+        )
+      })
     },
 
     async getDataset(id): Promise<DatasetRecord | null> {

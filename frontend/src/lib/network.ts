@@ -10,7 +10,7 @@ export const EXPLORER_URL = (import.meta.env.VITE_EXPLORER_URL || 'https://sepol
   '',
 )
 
-export const RPC_URL = import.meta.env.VITE_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com'
+export const RPC_URL = import.meta.env.VITE_RPC_URL || 'https://sepolia.gateway.tenderly.co'
 
 /** Paramètres de wallet_addEthereumChain, si Sepolia est absent du portefeuille. */
 export const SEPOLIA_ADD_CHAIN_PARAMS = {
