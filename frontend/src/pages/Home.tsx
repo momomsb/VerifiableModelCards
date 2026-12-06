@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react'
+import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Seal } from '../components/Seal.tsx'
@@ -82,30 +82,18 @@ export function Home() {
         </ol>
       </section>
 
-      <section className="grid gap-10 lg:grid-cols-[1.4fr_1fr]">
-        <div>
-          <HomeTitle>Ce que le registre garantit</HomeTitle>
-          <ul className="mt-5 space-y-3">
-            {GUARANTEES.map(({ title, text }) => (
-              <li key={title} className="flex gap-3">
-                <Check className="mt-0.5 size-5 shrink-0 text-brand" strokeWidth={3} />
-                <span>
-                  <strong>{title}</strong> : {text}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <HomeTitle>Ce qu'il ne garantit pas</HomeTitle>
-          <p className="mt-5 flex gap-3">
-            <X className="mt-0.5 size-5 shrink-0 text-brand" strokeWidth={3} />
-            <span>
-              <strong>La véracité d'une card</strong> : le registre prouve qu'une description n'a pas changé, pas que ce
-              qu'elle affirme est vrai.
-            </span>
-          </p>
-        </div>
+      <section>
+        <HomeTitle>Ce que le registre garantit</HomeTitle>
+        <ul className="mt-5 grid gap-x-10 gap-y-4 md:grid-cols-2">
+          {GUARANTEES.map(({ title, text }) => (
+            <li key={title} className="flex gap-3">
+              <Check className="mt-0.5 size-5 shrink-0 text-brand" strokeWidth={3} />
+              <span>
+                <strong>{title}</strong> : {text}
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   )
