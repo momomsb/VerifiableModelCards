@@ -10,6 +10,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // Registre simulé : les tests ne dépendent ni du .env local ni du réseau.
+    env: { VITE_USE_MOCKS: 'true' },
     // Les parcours complets (ex. publication en 4 étapes) dépassent 5 s quand toute la suite tourne.
     testTimeout: 20_000,
   },
