@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     )
 
     # --- Blockchain (réseau Sepolia, cf. cahier des charges §7) ---
-    rpc_url: str = "https://ethereum-sepolia-rpc.publicnode.com"
+    rpc_url: str = "https://sepolia.gateway.tenderly.co"
     chain_id: int = 11155111
     contract_address: str = "0x0000000000000000000000000000000000000000"
     contract_abi_path: str = str(BASE_DIR / "contracts" / "ModelRegistry.abi.json")
