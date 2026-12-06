@@ -1,8 +1,9 @@
 import { Link, useParams } from 'react-router-dom'
 import { HashDisplay } from '../components/HashDisplay.tsx'
-import { PageHeader } from '../components/PageHeader.tsx'
-import { AddressLink, CardRow, DetailList, Row, TxLink } from '../components/RecordDetails.tsx'
-import { linkClass } from '../components/styles.ts'
+import { AddressLink, CardRow, DetailList, Fact, Row, TxLink } from '../components/RecordDetails.tsx'
+import { RecordHeader } from '../components/RecordHeader.tsx'
+import { primaryButton, sectionTitle } from '../components/styles.ts'
+import { getWarnings } from '../components/warnings.ts'
 import { useAsync } from '../hooks/useAsync.ts'
 import { formatDate, parseId } from '../lib/format.ts'
 import { getApi, getRegistry, loadDatasetDetails, type DatasetDetails } from '../services/index.ts'
@@ -30,31 +31,38 @@ function DatasetDetailContent({ id }: { id: bigint }) {
 function DatasetView({ details }: { details: DatasetDetails }) {
   const { dataset, card } = details
   return (
-    <div className="space-y-6">
-      <PageHeader title={dataset.name}>
-        <p>Dataset n° {dataset.id.toString()} enregistré sur Sepolia.</p>
-      </PageHeader>
-
-      <DetailList>
-        <Row label="Créateur">
+    <div className="space-y-10">
+      <RecordHeader
+        title={dataset.name}
+        subtitle={`Dataset n° ${dataset.id} enregistré sur Sepolia.`}
+        hash={dataset.dataHash}
+        warnings={getWarnings(card)}
+      >
+        <Fact label="Créateur">
           <AddressLink address={dataset.creator} />
-        </Row>
-        <Row label="Date d'enregistrement">{formatDate(dataset.registeredAt)}</Row>
-        <Row label="Transaction">
-          <TxLink txHash={dataset.registrationTx} />
-        </Row>
-        <Row label="Dataset card">
-          <CardRow card={card} uri={dataset.cardURI} />
-        </Row>
-        <Row label="Empreinte des données">
-          <HashDisplay value={dataset.dataHash} />
-        </Row>
-        <Row label="Empreinte de la card">
-          <HashDisplay value={dataset.cardHash} />
-        </Row>
-      </DetailList>
+        </Fact>
+        <Fact label="Date d'enregistrement">{formatDate(dataset.registeredAt)}</Fact>
+      </RecordHeader>
 
-      <Link to="/verify" className={linkClass}>
+      <section className="space-y-4">
+        <h2 className={sectionTitle}>Détails de l'enregistrement</h2>
+        <DetailList>
+          <Row label="Dataset card">
+            <CardRow card={card} uri={dataset.cardURI} />
+          </Row>
+          <Row label="Transaction">
+            <TxLink txHash={dataset.registrationTx} />
+          </Row>
+          <Row label="Empreinte des données">
+            <HashDisplay value={dataset.dataHash} />
+          </Row>
+          <Row label="Empreinte de la card">
+            <HashDisplay value={dataset.cardHash} />
+          </Row>
+        </DetailList>
+      </section>
+
+      <Link to="/verify" className={primaryButton}>
         Vérifier un fichier de données
       </Link>
     </div>

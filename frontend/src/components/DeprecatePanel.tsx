@@ -3,8 +3,11 @@ import { useWallet } from '../hooks/useWallet.ts'
 import { shortenAddress } from '../lib/format.ts'
 import { explorerTxUrl } from '../lib/network.ts'
 import { errorMessage, isCreator, type ModelRecord, type RegistryService, type TxHash } from '../services/index.ts'
+import { Alert } from './Alert.tsx'
 import { ConnectWallet } from './ConnectWallet.tsx'
-import { linkClass } from './styles.ts'
+import { ExternalAnchor } from './RecordDetails.tsx'
+import { inputClass, panelClass, primaryButton, sectionTitle } from './styles.ts'
+import { TxProgress } from './TxStatus.tsx'
 import { WalletRequired } from './WalletRequired.tsx'
 
 type DeprecateState =
@@ -36,7 +39,7 @@ export function DeprecatePanel({ registry, model, onDeprecated }: DeprecatePanel
     return (
       <Box>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-slate-600">
+          <p className="text-muted">
             Vous êtes le créateur de ce modèle ? Connectez MetaMask pour pouvoir le déprécier.
           </p>
           <ConnectWallet />
@@ -48,7 +51,7 @@ export function DeprecatePanel({ registry, model, onDeprecated }: DeprecatePanel
   if (!isCreator(wallet.account, model.creator)) {
     return (
       <Box>
-        <p className="text-sm text-slate-600">
+        <p className="text-muted">
           Seul le créateur de ce modèle ({shortenAddress(model.creator)}) peut le déprécier. Le compte connecté (
           {shortenAddress(wallet.account!)}) n’est pas autorisé.
         </p>
@@ -93,14 +96,14 @@ function DeprecateForm({ registry, model, onDeprecated }: DeprecatePanelProps) {
 
   return (
     <Box>
-      <form onSubmit={(e) => void submit(e)} className="space-y-3">
-        <h2 className="text-lg font-semibold text-slate-900">Déprécier ce modèle</h2>
-        <p className="text-sm text-slate-600">
+      <form onSubmit={(e) => void submit(e)} className="space-y-4">
+        <h2 className={sectionTitle}>Déprécier ce modèle</h2>
+        <p className="text-muted">
           Vous êtes le créateur de ce modèle. Le déprécier ne le supprime pas : il reste vérifiable, mais toute
           vérification affichera un avertissement avec le motif ci-dessous. <strong>Cette action est définitive.</strong>
         </p>
         <div>
-          <label htmlFor={fieldId} className="mb-1 block text-sm font-medium text-slate-700">
+          <label htmlFor={fieldId} className="mb-1 block font-semibold text-ink">
             Motif de la dépréciation *
           </label>
           <textarea
@@ -110,14 +113,14 @@ function DeprecateForm({ registry, model, onDeprecated }: DeprecatePanelProps) {
             onChange={(e) => setReason(e.target.value)}
             disabled={busy}
             placeholder="Ex. : biais détecté, remplacé par la version 2.0.0"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            className={inputClass}
           />
         </div>
         <Status state={state} />
         <button
           type="submit"
           disabled={busy || reason.trim() === ''}
-          className="rounded-md bg-amber-600 px-4 py-2 font-medium text-white shadow-sm hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className={primaryButton}
         >
           {busy ? 'Dépréciation en cours…' : 'Déprécier ce modèle'}
         </button>
@@ -127,33 +130,28 @@ function DeprecateForm({ registry, model, onDeprecated }: DeprecatePanelProps) {
 }
 
 function Status({ state }: { state: DeprecateState }) {
-  const txLink = (txHash: TxHash | null) =>
-    txHash && (
-      <a href={explorerTxUrl(txHash)} target="_blank" rel="noreferrer" className={`ml-1 ${linkClass}`}>
-        Voir la transaction
-      </a>
+  if (state.status === 'idle') return null
+  const txHash = state.status === 'signing' ? null : state.txHash
+  const txLink = txHash && (
+    <p>
+      <ExternalAnchor href={explorerTxUrl(txHash)}>Voir la transaction</ExternalAnchor>
+    </p>
+  )
+  if (state.status === 'failed') {
+    return (
+      <Alert tone="bad" role="alert" title={state.message}>
+        {txLink}
+      </Alert>
     )
-  switch (state.status) {
-    case 'idle':
-      return null
-    case 'signing':
-      return <p role="status" className="text-sm text-indigo-700">Signature demandée : confirmez dans MetaMask…</p>
-    case 'pending':
-      return (
-        <p role="status" className="text-sm text-indigo-700">
-          Transaction envoyée, en attente de confirmation…{txLink(state.txHash)}
-        </p>
-      )
-    case 'failed':
-      return (
-        <p role="alert" className="text-sm text-red-700">
-          {state.message}
-          {txLink(state.txHash)}
-        </p>
-      )
   }
+  return (
+    <>
+      <TxProgress status={state.status} />
+      {txLink}
+    </>
+  )
 }
 
 function Box({ children }: { children: ReactNode }) {
-  return <section className="rounded-lg border border-slate-200 bg-white p-5">{children}</section>
+  return <section className={`p-6 ${panelClass}`}>{children}</section>
 }

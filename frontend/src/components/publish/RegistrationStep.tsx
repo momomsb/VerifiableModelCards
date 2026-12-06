@@ -1,13 +1,14 @@
+import { CircleCheck } from 'lucide-react'
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { isRegistering, registrationRequest, type WizardState } from '../../hooks/usePublishWizard.ts'
 import { useWallet } from '../../hooks/useWallet.ts'
 import { explorerTxUrl } from '../../lib/network.ts'
 import { registerPublication, type RegistryService, type TxKind, type TxState } from '../../services/index.ts'
-import { linkClass, primaryButton, secondaryButton } from '../styles.ts'
+import { DetailList, ExternalAnchor, Row } from '../RecordDetails.tsx'
+import { linkClass, panelClass, primaryButton, secondaryButton, sectionTitle } from '../styles.ts'
 import { TxStatus } from '../TxStatus.tsx'
 import { WalletRequired } from '../WalletRequired.tsx'
-import { DetailRow } from './StepSummary.tsx'
 
 interface RegistrationStepProps {
   registry: RegistryService
@@ -53,27 +54,27 @@ export function RegistrationStep({ registry, state, onTxUpdate, onReset }: Regis
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="mb-3 text-lg font-semibold text-slate-900">Récapitulatif</h2>
-        <dl className="space-y-2">
-          <DetailRow label="Dataset">
+      <section className={`space-y-4 p-6 ${panelClass}`}>
+        <h3 className={sectionTitle}>Récapitulatif</h3>
+        <DetailList>
+          <Row label="Dataset">
             {dataset.kind === 'existing'
               ? `n° ${dataset.record.id} · ${dataset.record.name} (déjà enregistré)`
               : `${dataset.draft.card.name} (nouveau)`}
-          </DetailRow>
+          </Row>
           {dataset.kind === 'new' && published.dataset && (
-            <DetailRow label="Dataset card">
-              <span className="break-all font-mono text-xs">{published.dataset.uri}</span>
-            </DetailRow>
+            <Row label="Dataset card">
+              {published.dataset.uri}
+            </Row>
           )}
-          <DetailRow label="Modèle">
+          <Row label="Modèle">
             {model.draft.card.name} {model.draft.card.version}
-          </DetailRow>
-          <DetailRow label="Model card">
-            <span className="break-all font-mono text-xs">{published.model.uri}</span>
-          </DetailRow>
-        </dl>
-        <p className="mt-3 text-sm text-slate-600">
+          </Row>
+          <Row label="Model card">
+            {published.model.uri}
+          </Row>
+        </DetailList>
+        <p>
           {dataset.kind === 'new'
             ? 'Deux transactions à signer dans MetaMask : le dataset, puis le modèle lié à son ID.'
             : 'Une transaction à signer dans MetaMask : le modèle, lié au dataset existant.'}
@@ -113,41 +114,42 @@ function Success({
   onReset: () => void
 }) {
   return (
-    <section className="space-y-4 rounded-lg border border-emerald-300 bg-emerald-50 p-6">
-      <h2 className="text-xl font-semibold text-emerald-900">✓ Modèle enregistré sur Sepolia</h2>
-      <dl className="space-y-3">
-        <DetailRow label="Dataset">
-          <Link to={`/datasets/${datasetId}`} className={linkClass}>
-            Dataset n° {datasetId.toString()}
+    <section className={`overflow-hidden ${panelClass}`}>
+      <div className="flex items-center gap-4 bg-ok p-6 text-white">
+        <CircleCheck className="size-10 shrink-0" />
+        <h3 className="font-display text-2xl font-bold sm:text-3xl">Modèle enregistré sur Sepolia</h3>
+      </div>
+      <div className="space-y-6 p-6">
+        <DetailList>
+          <Row label="Dataset">
+            <Link to={`/datasets/${datasetId}`} className={linkClass}>
+              Dataset n° {datasetId.toString()}
+            </Link>
+            {datasetTx ? (
+              <>
+                {' · '}
+                <ExternalAnchor href={explorerTxUrl(datasetTx)}>transaction sur Etherscan</ExternalAnchor>
+              </>
+            ) : (
+              ' (déjà enregistré)'
+            )}
+          </Row>
+          <Row label="Modèle">
+            <Link to={`/models/${modelId}`} className={linkClass}>
+              Modèle n° {modelId.toString()}
+            </Link>
+            {' · '}
+            <ExternalAnchor href={explorerTxUrl(modelTx)}>transaction sur Etherscan</ExternalAnchor>
+          </Row>
+        </DetailList>
+        <div className="flex flex-wrap gap-3">
+          <Link to="/verify" className={primaryButton}>
+            Vérifier ce modèle
           </Link>
-          {datasetTx ? (
-            <>
-              {' · '}
-              <a href={explorerTxUrl(datasetTx)} target="_blank" rel="noreferrer" className={linkClass}>
-                transaction sur Etherscan
-              </a>
-            </>
-          ) : (
-            ' (déjà enregistré)'
-          )}
-        </DetailRow>
-        <DetailRow label="Modèle">
-          <Link to={`/models/${modelId}`} className={linkClass}>
-            Modèle n° {modelId.toString()}
-          </Link>
-          {' · '}
-          <a href={explorerTxUrl(modelTx)} target="_blank" rel="noreferrer" className={linkClass}>
-            transaction sur Etherscan
-          </a>
-        </DetailRow>
-      </dl>
-      <div className="flex flex-wrap gap-3">
-        <Link to="/verify" className={primaryButton}>
-          Vérifier ce modèle
-        </Link>
-        <button type="button" onClick={onReset} className={secondaryButton}>
-          Publier un autre modèle
-        </button>
+          <button type="button" onClick={onReset} className={secondaryButton}>
+            Publier un autre modèle
+          </button>
+        </div>
       </div>
     </section>
   )

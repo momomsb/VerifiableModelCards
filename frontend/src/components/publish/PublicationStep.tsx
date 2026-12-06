@@ -10,8 +10,9 @@ import {
   type CardIntegrity,
   type TxKind,
 } from '../../services/index.ts'
+import { Alert } from '../Alert.tsx'
 import { HashDisplay } from '../HashDisplay.tsx'
-import { primaryButton, secondaryButton } from '../styles.ts'
+import { inputClass, panelClass, primaryButton, secondaryButton, sectionTitle } from '../styles.ts'
 
 export interface CardToPublish {
   kind: TxKind
@@ -33,13 +34,13 @@ interface PublicationStepProps {
 export function PublicationStep({ api, cards, published, onPublished, cardHost }: PublicationStepProps) {
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5 text-sm text-slate-700">
-        <h2 className="mb-2 text-lg font-semibold text-slate-900">Publiez vos cards</h2>
+      <section className="max-w-3xl">
+        <h3 className={`mb-2 ${sectionTitle}`}>Publiez vos cards</h3>
         <p>
-          Déposez {cards.length > 1 ? 'les fichiers téléchargés' : 'le fichier téléchargé'} sans le modifier sur un
+          Déposez {cards.length > 1 ? 'les fichiers téléchargés sans les modifier' : 'le fichier téléchargé sans le modifier'} sur un
           hébergement public, puis collez l'adresse du fichier brut :
         </p>
-        <ul className="mt-2 list-disc space-y-1 pl-5">
+        <ul className="mt-3 list-disc space-y-2 pl-5 wrap-anywhere">
           <li>
             <strong>GitHub</strong> : dépôt public, bouton « Raw » → <code>https://raw.githubusercontent.com/…</code>{' '}
             (un lien <code>github.com/…/blob/…</code> est converti automatiquement).
@@ -52,7 +53,7 @@ export function PublicationStep({ api, cards, published, onPublished, cardHost }
             <strong>IPFS</strong> : <code>ipfs://&lt;CID&gt;/…</code>, lu via une passerelle publique.
           </li>
         </ul>
-        <p className="mt-2">
+        <p className="mt-3">
           La dApp télécharge chaque adresse et vérifie que son contenu a exactement le hash de la card générée avant
           d'autoriser l'enregistrement.
         </p>
@@ -140,13 +141,13 @@ function CardUriField({
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
+    <section className={`space-y-4 p-6 ${panelClass}`}>
       <div>
-        <h3 className="font-semibold text-slate-900">{card.label}</h3>
-        <p className="font-mono text-xs text-slate-500">{card.fileName}</p>
+        <h3 className={sectionTitle}>{card.label}</h3>
+        <p className="mt-1 wrap-anywhere text-muted">{card.fileName}</p>
       </div>
       <form onSubmit={submit} className="space-y-2">
-        <label htmlFor={inputId} className="block text-sm font-medium text-slate-700">
+        <label htmlFor={inputId} className="block font-semibold text-ink">
           Adresse de la card publiée ({card.label.toLowerCase()})
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -157,7 +158,8 @@ function CardUriField({
             disabled={checking}
             placeholder="https://raw.githubusercontent.com/… ou ipfs://…"
             spellCheck={false}
-            className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 font-mono text-sm"
+            aria-invalid={check.state === 'invalid' ? true : undefined}
+            className={`font-mono ${inputClass}`}
           />
           <button type="submit" disabled={checking || input.trim() === ''} className={primaryButton}>
             {checking ? 'Vérification…' : 'Vérifier'}
@@ -181,40 +183,35 @@ function CheckResult({ check, expected }: { check: CheckState; expected: string 
       return null
     case 'invalid':
       return (
-        <p role="alert" className="text-sm text-red-700">
+        <Alert tone="bad" role="alert">
           {check.message}
-        </p>
+        </Alert>
       )
     case 'done': {
       const { integrity } = check
       if (integrity.status === 'valid') {
         return (
-          <p role="status" className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
-            ✓ Card vérifiée : le fichier publié est identique à la card générée.
-            {check.converted && ' (Adresse convertie en lien brut.)'}
-          </p>
+          <Alert tone="ok" role="status" title="Card vérifiée : le fichier publié est identique à la card générée.">
+            {check.converted && 'Adresse convertie en lien brut.'}
+          </Alert>
         )
       }
       if (integrity.status === 'mismatch') {
         return (
-          <div role="alert" className="space-y-2 rounded-md bg-red-50 p-3 text-sm text-red-800">
-            <p className="font-semibold">✗ Le fichier publié est différent de la card générée.</p>
+          <Alert tone="bad" role="alert" title="Le fichier publié est différent de la card générée.">
             <p>Republiez le fichier téléchargé sans le modifier (même un espace ou une fin de ligne compte).</p>
-            <p className="text-xs">Hash attendu</p>
+            <p className="mt-3 font-semibold">Hash attendu</p>
             <HashDisplay value={expected} />
-            <p className="text-xs">Hash obtenu</p>
+            <p className="mt-3 font-semibold">Hash obtenu</p>
             <HashDisplay value={integrity.actualHash} />
-          </div>
+          </Alert>
         )
       }
       return (
-        <div role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-          <p className="font-semibold">⚠ Card inaccessible : {integrity.message}</p>
-          <p className="mt-1">
-            Vérifiez que le fichier est public et utilisez un lien brut (raw.githubusercontent.com, /resolve/ sur Hugging
-            Face, passerelle IPFS) : les pages web classiques bloquent la lecture depuis le navigateur (CORS).
-          </p>
-        </div>
+        <Alert tone="warn" role="alert" title={`Card inaccessible : ${integrity.message}`}>
+          Vérifiez que le fichier est public et utilisez un lien brut (raw.githubusercontent.com, /resolve/ sur Hugging
+          Face, passerelle IPFS) : les pages web classiques bloquent la lecture depuis le navigateur (CORS).
+        </Alert>
       )
     }
   }

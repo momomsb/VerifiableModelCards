@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Alert } from '../components/Alert.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { DatasetStep } from '../components/publish/DatasetStep.tsx'
 import { ModelStep } from '../components/publish/ModelStep.tsx'
@@ -50,9 +51,9 @@ export function Publish() {
       {services.ok ? (
         <PublishWizard {...services} />
       ) : (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-900">
+        <Alert tone="bad" role="alert">
           {services.message}
-        </p>
+        </Alert>
       )}
     </>
   )
@@ -67,7 +68,7 @@ function PublishWizard({ registry, api, cardHost }: { registry: RegistryService;
   return (
     <div>
       <Stepper current={step} reachable={maxReachableStep(state)} onSelect={goTo} disabled={locked} />
-      <h2 className="sr-only">
+      <h2 className="mb-4 font-display text-2xl font-bold text-ink">
         Étape {step} : {STEP_LABELS[step]}
       </h2>
 
@@ -107,7 +108,7 @@ function PublishWizard({ registry, api, cardHost }: { registry: RegistryService;
       )}
 
       {step < 4 && (
-        <div className="mt-8 flex justify-between gap-3 border-t border-slate-200 pt-6">
+        <div className="mt-8 flex flex-wrap justify-between gap-3 border-t border-line pt-6">
           <button
             type="button"
             onClick={() => goTo((step - 1) as WizardStep)}
@@ -127,7 +128,7 @@ function PublishWizard({ registry, api, cardHost }: { registry: RegistryService;
         </div>
       )}
       {step === 4 && !locked && (
-        <div className="mt-8 border-t border-slate-200 pt-6">
+        <div className="mt-8 border-t border-line pt-6">
           <button type="button" onClick={() => goTo(3)} className={secondaryButton}>
             Précédent
           </button>

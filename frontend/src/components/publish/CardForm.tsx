@@ -1,6 +1,8 @@
-import { useId, type FormEvent, type ReactNode } from 'react'
+import { CircleX } from 'lucide-react'
+import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorMessage } from '../../services/index.ts'
-import { primaryButton } from '../styles.ts'
+import { Alert } from '../Alert.tsx'
+import { inputClass, primaryButton } from '../styles.ts'
 
 export interface FieldDef<K extends string> {
   name: K
@@ -10,8 +12,14 @@ export interface FieldDef<K extends string> {
   placeholder?: string
 }
 
-interface CardFormProps<K extends string> {
+/** Champs regroupés par thème (un <fieldset> par groupe). */
+export interface FieldGroup<K extends string> {
+  title: string
   fields: FieldDef<K>[]
+}
+
+interface CardFormProps<K extends string> {
+  groups: FieldGroup<K>[]
   values: Record<K, string>
   onChange: (name: K, value: string) => void
   onSubmit: () => void
@@ -25,11 +33,15 @@ interface CardFormProps<K extends string> {
 
 /** Formulaire d'une card (dataset ou modèle), envoyé au backend pour validation. */
 export function CardForm<K extends string>(props: CardFormProps<K>) {
-  const { fields, values, onChange, onSubmit, submitting, submitLabel, error, children } = props
-  const formId = useId()
+  const { groups, values, onChange, onSubmit, submitting, submitLabel, error, children } = props
+  const formRef = useRef<HTMLFormElement>(null)
   const issues = error instanceof ApiError ? error.issues : []
-  const fieldError = (name: string) => issues.find((issue) => issue.field === name)?.message
   const generalError = error && issues.length === 0 ? errorMessage(error) : null
+
+  // Après un refus, place le curseur dans le premier champ en erreur.
+  useEffect(() => {
+    if (error) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }, [error])
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -37,58 +49,85 @@ export function CardForm<K extends string>(props: CardFormProps<K>) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
-      {fields.map((field) => {
-        const id = `${formId}-${field.name}`
-        const message = fieldError(field.name)
-        const common = {
-          id,
-          name: field.name,
-          value: values[field.name],
-          placeholder: field.placeholder,
-          required: field.required,
-          disabled: submitting,
-          'aria-invalid': message ? true : undefined,
-          'aria-describedby': message ? `${id}-error` : undefined,
-          className:
-            'w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none aria-invalid:border-red-500',
-        }
-        return (
-          <div key={field.name}>
-            <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-700">
-              {field.label}
-              {field.required ? ' *' : <span className="font-normal text-slate-500"> (facultatif)</span>}
-            </label>
-            {field.multiline ? (
-              <textarea rows={3} {...common} onChange={(e) => onChange(field.name, e.target.value)} />
-            ) : (
-              <input type="text" {...common} onChange={(e) => onChange(field.name, e.target.value)} />
-            )}
-            {message && (
-              <p id={`${id}-error`} className="mt-1 text-sm text-red-600">
-                {message}
-              </p>
-            )}
+    <form ref={formRef} onSubmit={submit} noValidate className="space-y-8">
+      {groups.map((group) => (
+        <fieldset key={group.title} className="min-w-0">
+          <legend className="mb-4 w-full border-b border-line pb-2 text-lg font-semibold text-brand">{group.title}</legend>
+          <div className="grid items-start gap-5 sm:grid-cols-2">
+            {group.fields.map((field) => (
+              <CardField
+                key={field.name}
+                field={field}
+                value={values[field.name]}
+                onChange={(value) => onChange(field.name, value)}
+                disabled={submitting}
+                message={issues.find((issue) => issue.field === field.name)?.message}
+              />
+            ))}
           </div>
-        )
-      })}
+        </fieldset>
+      ))}
 
       {children}
 
       {generalError && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <Alert tone="bad" role="alert">
           {generalError}
-        </p>
+        </Alert>
       )}
       {issues.length > 0 && (
-        <p role="alert" className="text-sm text-red-700">
+        <Alert tone="bad" role="alert">
           Le backend a refusé la card : corrigez les champs signalés.
-        </p>
+        </Alert>
       )}
 
       <button type="submit" disabled={submitting} className={primaryButton}>
         {submitting ? 'Génération…' : submitLabel}
       </button>
     </form>
+  )
+}
+
+interface CardFieldProps {
+  field: FieldDef<string>
+  value: string
+  onChange: (value: string) => void
+  disabled: boolean
+  /** Message d'erreur du backend pour ce champ. */
+  message: string | undefined
+}
+
+/** Un champ : libellé, saisie et erreur juste en dessous. */
+function CardField({ field, value, onChange, disabled, message }: CardFieldProps) {
+  const id = useId()
+  const common = {
+    id,
+    name: field.name,
+    value,
+    placeholder: field.placeholder,
+    required: field.required,
+    disabled,
+    'aria-invalid': message ? true : undefined,
+    'aria-describedby': message ? `${id}-error` : undefined,
+    className: inputClass,
+  }
+  return (
+    <div className={field.multiline ? 'sm:col-span-2' : undefined}>
+      <label htmlFor={id} className="mb-1 block font-semibold text-ink">
+        {field.label}
+        {field.required ? ' *' : <span className="font-normal text-muted"> (facultatif)</span>}
+      </label>
+      {field.multiline ? (
+        <textarea rows={3} {...common} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <input type="text" {...common} onChange={(e) => onChange(e.target.value)} />
+      )}
+      {message && (
+        <p id={`${id}-error`} className="mt-1 flex gap-2 font-semibold text-bad">
+          <CircleX className="mt-0.5 size-5 shrink-0" />
+          <span className="min-w-0">{message}</span>
+        </p>
+      )}
+    </div>
   )
 }

@@ -12,8 +12,12 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource/besley": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/public-sans": "^5.3.1",
     "ethers": "^6.17.0",
     "hash-wasm": "^4.13.0",
+    "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.6"

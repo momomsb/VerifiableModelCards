@@ -1,1 +1,74 @@
 @import "tailwindcss";
+
+/* Polices embarquées dans le build (pas de CDN) : la démo fonctionne hors ligne. */
+@import "@fontsource/besley/latin-700.css";
+@import "@fontsource/public-sans/latin-400.css";
+@import "@fontsource/public-sans/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+
+/*
+ * Charte graphique : seul endroit où sont définis les couleurs, les polices et les rayons.
+ * Chaque variable crée les classes Tailwind du même nom (--color-brand → bg-brand, text-brand…).
+ */
+@theme {
+  /* Supprime la palette et les rayons par défaut de Tailwind : seuls les nôtres existent. */
+  --color-*: initial;
+  --radius-*: initial;
+
+  --font-sans: "Public Sans", system-ui, sans-serif;
+  --font-display: "Besley", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-box: 0.25rem;
+
+  /* Neutres */
+  --color-white: #ffffff;
+  --color-paper: #f3f6f8; /* fond de page */
+  --color-line: #cfd8df; /* filets de séparation */
+  --color-edge: #748594; /* bord des champs et des boutons */
+  --color-muted: #465766; /* texte secondaire */
+  --color-ink: #14212e; /* texte principal */
+
+  /* Marque : bleu de Prusse */
+  --color-brand: #0f3f66;
+  --color-brand-dark: #092a45;
+  --color-brand-soft: #e3ecf4;
+
+  /* Statuts uniquement : vérifié, non vérifié, avertissement */
+  --color-ok: #0f6240;
+  --color-ok-soft: #e3f3ea;
+  --color-bad: #a01c22;
+  --color-bad-soft: #fcebea;
+  --color-warn: #754600;
+  --color-warn-soft: #fff3d4;
+  --color-warn-strong: #f5bd45; /* bandeau d'avertissement du verdict, texte en ink */
+}
+
+@layer base {
+  /* Texte plus grand sur grand écran : lisible de loin au vidéoprojecteur. */
+  @media (width >= 64rem) {
+    html {
+      font-size: 112.5%;
+    }
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* L'utilisateur a demandé moins d'animations dans son système. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

@@ -12,13 +12,15 @@ import {
   type ModelCardInput,
   type RegistryService,
 } from '../../services/index.ts'
+import { Alert } from '../Alert.tsx'
 import { FileDropzone } from '../FileDropzone.tsx'
 import { HashDisplay } from '../HashDisplay.tsx'
-import { linkClass } from '../styles.ts'
+import { DetailList, Row } from '../RecordDetails.tsx'
+import { linkClass, panelClass, sectionTitle } from '../styles.ts'
 import { CardDownload } from './CardDownload.tsx'
-import { CardForm, type FieldDef } from './CardForm.tsx'
+import { CardForm, type FieldGroup } from './CardForm.tsx'
 import { FileLookupStatus } from './FileLookupStatus.tsx'
-import { DetailRow, StepSummary } from './StepSummary.tsx'
+import { StepSummary } from './StepSummary.tsx'
 
 interface ModelStepProps {
   registry: RegistryService
@@ -34,12 +36,12 @@ export function ModelStep({ registry, api, dataset, model, onChange }: ModelStep
     const { card } = model.draft
     return (
       <StepSummary title={`Modèle : ${card.name} ${card.version}`} editLabel="Modifier le modèle" onEdit={() => onChange(null)}>
-        <dl className="space-y-2">
-          <DetailRow label="Fichier">{model.fileName}</DetailRow>
-          <DetailRow label="weights_sha256">
+        <DetailList>
+          <Row label="Fichier">{model.fileName}</Row>
+          <Row label="weights_sha256">
             <HashDisplay value={model.weightsHash} />
-          </DetailRow>
-        </dl>
+          </Row>
+        </DetailList>
         <CardDownload fileName={cardFileName('model', card.name, card.version)} draft={model.draft} />
       </StepSummary>
     )
@@ -64,7 +66,7 @@ function ModelPicker({
 
   return (
     <div className="space-y-6">
-      <p className="text-slate-600">Déposez le fichier de poids du modèle (.pkl, .pt, .onnx, .safetensors…).</p>
+      <p className="max-w-3xl text-lg text-muted">Déposez le fichier de poids du modèle (.pkl, .pt, .onnx, .safetensors…).</p>
       <FileDropzone
         onFile={(file) => void lookup.run(file)}
         disabled={busy}
@@ -74,15 +76,12 @@ function ModelPicker({
       <FileLookupStatus state={state} />
 
       {state.status === 'done' && state.result !== NO_ID && (
-        <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
-          <p className="font-semibold">Ce fichier de poids est déjà enregistré (modèle n° {state.result.toString()}).</p>
-          <p className="mt-1 text-sm">
-            Un même fichier ne peut être publié qu'une fois.{' '}
-            <Link to={`/models/${state.result}`} className={linkClass}>
-              Voir la fiche du modèle
-            </Link>
-          </p>
-        </div>
+        <Alert tone="warn" role="alert" title={`Ce fichier de poids est déjà enregistré (modèle n° ${state.result}).`}>
+          Un même fichier ne peut être publié qu'une fois.{' '}
+          <Link to={`/models/${state.result}`} className={linkClass}>
+            Voir la fiche du modèle
+          </Link>
+        </Alert>
       )}
 
       {state.status === 'done' && state.result === NO_ID && (
@@ -105,17 +104,32 @@ type ModelField =
   | 'license'
 
 /** Champs de la model card (backend/schemas/model_card.schema.json). */
-const MODEL_FIELDS: FieldDef<ModelField>[] = [
-  { name: 'name', label: 'Nom du modèle', required: true, placeholder: 'iris-classifier (sans espace)' },
-  { name: 'version', label: 'Version', required: true, placeholder: '1.0.0' },
-  { name: 'modelType', label: 'Type de modèle', required: true, placeholder: 'RandomForestClassifier' },
-  { name: 'framework', label: 'Framework', required: true, placeholder: 'scikit-learn' },
-  { name: 'weightsFile', label: 'Fichier de poids', required: true },
-  { name: 'intendedUse', label: 'Usage prévu', required: true, multiline: true },
-  { name: 'outOfScopeUse', label: 'Usages déconseillés', multiline: true },
-  { name: 'metrics', label: 'Métriques (une par ligne)', required: true, multiline: true, placeholder: METRICS_EXAMPLE },
-  { name: 'limitations', label: 'Limites connues', multiline: true },
-  { name: 'license', label: 'Licence', required: true, placeholder: 'MIT' },
+const MODEL_GROUPS: FieldGroup<ModelField>[] = [
+  {
+    title: 'Identité',
+    fields: [
+      { name: 'name', label: 'Nom du modèle', required: true, placeholder: 'iris-classifier (sans espace)' },
+      { name: 'version', label: 'Version', required: true, placeholder: '1.0.0' },
+      { name: 'license', label: 'Licence', required: true, placeholder: 'MIT' },
+    ],
+  },
+  {
+    title: 'Technique',
+    fields: [
+      { name: 'modelType', label: 'Type de modèle', required: true, placeholder: 'RandomForestClassifier' },
+      { name: 'framework', label: 'Framework', required: true, placeholder: 'scikit-learn' },
+      { name: 'weightsFile', label: 'Fichier de poids', required: true },
+      { name: 'metrics', label: 'Métriques (une par ligne)', required: true, multiline: true, placeholder: METRICS_EXAMPLE },
+    ],
+  },
+  {
+    title: 'Usage et limites',
+    fields: [
+      { name: 'intendedUse', label: 'Usage prévu', required: true, multiline: true },
+      { name: 'outOfScopeUse', label: 'Usages déconseillés', multiline: true },
+      { name: 'limitations', label: 'Limites connues', multiline: true },
+    ],
+  },
 ]
 
 function ModelForm({
@@ -170,13 +184,13 @@ function ModelForm({
   }
 
   return (
-    <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-5">
+    <section className={`space-y-6 p-6 ${panelClass}`}>
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Model card</h2>
-        <p className="text-sm text-slate-600">{fileName} n'est pas encore enregistré. Décrivez le modèle.</p>
+        <h3 className={sectionTitle}>Model card</h3>
+        <p className="mt-1 text-muted">{fileName} n'est pas encore enregistré. Décrivez le modèle.</p>
       </div>
       <CardForm
-        fields={MODEL_FIELDS}
+        groups={MODEL_GROUPS}
         values={values}
         onChange={(name, value) => setValues((v) => ({ ...v, [name]: value }))}
         onSubmit={() => void generate()}
@@ -184,23 +198,23 @@ function ModelForm({
         submitLabel="Générer la model card"
         error={error}
       >
-        <dl className="space-y-2 rounded-md bg-slate-50 p-3">
-          <DetailRow label="weights_sha256">
+        <DetailList>
+          <Row label="weights_sha256">
             <HashDisplay value={weightsHash} />
-          </DetailRow>
-          <DetailRow label="dataset_id">
+          </Row>
+          <Row label="dataset_id">
             {datasetId !== undefined ? (
               `n° ${datasetId}`
             ) : (
-              <span className="text-slate-600">
+              <span className="text-muted">
                 absent de la card : le dataset sera enregistré juste avant le modèle et lié on-chain par son ID.
               </span>
             )}
-          </DetailRow>
-          <DetailRow label="dataset_sha256">
+          </Row>
+          <Row label="dataset_sha256">
             <HashDisplay value={datasetHash} />
-          </DetailRow>
-        </dl>
+          </Row>
+        </DetailList>
       </CardForm>
     </section>
   )

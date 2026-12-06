@@ -8,20 +8,21 @@ const LINKS = [
 ] as const
 
 function linkClass({ isActive }: { isActive: boolean }): string {
-  return `rounded-md px-3 py-1.5 text-sm font-medium transition ${
-    isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+  return `border-b-3 py-1 font-semibold transition-colors ${
+    isActive ? 'border-brand text-brand' : 'border-transparent text-muted hover:border-line hover:text-ink'
   }`
 }
 
 export function Navbar() {
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <Link to="/" className="py-1 text-lg font-semibold text-slate-900">
+    <header className="border-t-6 border-b border-t-brand border-b-line bg-white">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+          <Link to="/" className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+            <img src="/favicon.svg" alt="" className="size-8" />
             VerifiableModelCards
           </Link>
-          <nav aria-label="Navigation principale" className="flex items-center gap-1">
+          <nav aria-label="Navigation principale" className="flex items-center gap-6">
             {LINKS.map(({ to, label, end }) => (
               <NavLink key={to} to={to} end={end} className={linkClass}>
                 {label}

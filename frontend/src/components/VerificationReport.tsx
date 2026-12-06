@@ -1,15 +1,20 @@
-import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { formatDate } from '../lib/format.ts'
 import { explorerAddressUrl, explorerTxUrl } from '../lib/network.ts'
-import type { VerificationResult } from '../services/index.ts'
+import type { CardIntegrity, VerificationResult } from '../services/index.ts'
 import type { TxHash } from '../services/registry.ts'
+import { Alert } from './Alert.tsx'
+import { ModelStatusBadge } from './Badge.tsx'
 import { HashDisplay } from './HashDisplay.tsx'
-import { AddressLink, Badge, CardRow, DetailList, Row } from './RecordDetails.tsx'
-
-const linkClass = 'text-indigo-600 underline hover:text-indigo-800'
+import { AddressLink, CardRow, DetailList, ExternalAnchor, Fact, FactList, Row } from './RecordDetails.tsx'
+import { linkClass, panelClass } from './styles.ts'
+import { Verdict } from './Verdict.tsx'
+import { getWarnings } from './warnings.ts'
 
 type VerifiedResult = Extract<VerificationResult, { verified: true }>
+
+const reportClass = `overflow-hidden ${panelClass}`
+const detailsClass = 'space-y-8 p-6 sm:px-10 sm:py-8'
 
 /** Écran de résultat d'une vérification : « Vérifié » (modèle ou dataset) ou « Non vérifié ». */
 export function VerificationReport({ result }: { result: VerificationResult }) {
@@ -19,49 +24,19 @@ export function VerificationReport({ result }: { result: VerificationResult }) {
 
 function NotVerified({ result }: { result: Extract<VerificationResult, { verified: false }> }) {
   return (
-    <section className="rounded-lg border border-red-200 bg-red-50 p-6">
-      <h2 className="flex items-center gap-2 text-xl font-semibold text-red-800">
-        <span aria-hidden="true">✗</span> Non vérifié
-      </h2>
-      <p className="mt-2 text-red-900">
-        Le fichier <strong className="break-all">{result.fileName}</strong> ne correspond à aucun modèle ni
+    <section className={reportClass}>
+      <Verdict verified={false} fileHash={result.fileHash}>
+        Le fichier <strong className="wrap-anywhere">{result.fileName}</strong> ne correspond à aucun modèle ni
         dataset enregistré : il a été modifié ou n'a jamais été publié.
-      </p>
-      <p className="mt-1 text-sm text-red-800">
-        La moindre modification, même d'un seul octet, change complètement l'empreinte.
-      </p>
-      <div className="mt-4">
-        <p className="mb-1 text-sm font-medium text-red-900">Empreinte SHA-256 calculée</p>
-        <HashDisplay value={result.fileHash} />
+      </Verdict>
+      <div className={detailsClass}>
+        <p className="text-lg">La moindre modification, même d'un seul octet, change complètement l'empreinte.</p>
+        <div>
+          <p className="mb-1 text-muted">Empreinte SHA-256 calculée</p>
+          <HashDisplay value={result.fileHash} />
+        </div>
       </div>
     </section>
-  )
-}
-
-/** Bandeau vert commun aux deux types de fichier. */
-function VerifiedBanner({ fileName, children }: { fileName: string; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-6">
-      <h2 className="flex items-center gap-2 text-xl font-semibold text-emerald-800">
-        <span aria-hidden="true">✓</span> Vérifié
-      </h2>
-      <p className="mt-2 text-emerald-900">
-        Le fichier <strong className="break-all">{fileName}</strong> correspond exactement {children} enregistré sur
-        la blockchain.
-      </p>
-    </div>
-  )
-}
-
-/** Lien Etherscan vers la transaction d'enregistrement, ou à défaut vers le créateur. */
-function EtherscanLink({ registrationTx, creator }: { registrationTx: TxHash | null; creator: string }) {
-  const { href, label } = registrationTx
-    ? { href: explorerTxUrl(registrationTx), label: 'Voir la transaction sur Etherscan' }
-    : { href: explorerAddressUrl(creator), label: 'Voir le créateur sur Etherscan' }
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className={linkClass}>
-      {label} ↗
-    </a>
   )
 }
 
@@ -69,56 +44,52 @@ function ModelVerified({ result }: { result: Extract<VerifiedResult, { kind: 'mo
   const { model, dataset, card } = result
 
   return (
-    <section className="space-y-4">
-      <VerifiedBanner fileName={result.fileName}>au modèle n° {model.id.toString()}</VerifiedBanner>
+    <section className={reportClass}>
+      <Verdict verified fileHash={result.fileHash} warnings={getWarnings(card, model)}>
+        Le fichier <strong className="wrap-anywhere">{result.fileName}</strong> correspond exactement au modèle
+        n°&nbsp;{model.id.toString()} enregistré sur la blockchain.
+      </Verdict>
 
-      {model.deprecated && (
-        <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
-          <p className="font-semibold">Modèle déprécié par son créateur</p>
-          <p className="mt-1 text-sm">
-            {model.deprecationReason || 'Aucune raison indiquée.'} Le fichier est authentique mais ne
-            devrait plus être utilisé.
-          </p>
+      <div className={detailsClass}>
+        <FactList>
+          <Fact label="Nom">{model.name}</Fact>
+          <Fact label="Version">{model.version}</Fact>
+          <Fact label="Créateur">
+            <AddressLink address={model.creator} />
+          </Fact>
+          <Fact label="Date d'enregistrement">{formatDate(model.registeredAt)}</Fact>
+        </FactList>
+
+        <CardUnchecked card={card} />
+
+        <DetailList>
+          <Row label="Statut">
+            <ModelStatusBadge deprecated={model.deprecated} />
+          </Row>
+          <Row label="Intégrité de la card">
+            <CardRow card={card} uri={model.cardURI} />
+          </Row>
+          <Row label="Dataset lié">
+            {model.datasetId === 0n ? (
+              'Aucun'
+            ) : (
+              <Link to={`/datasets/${model.datasetId}`} className={linkClass}>
+                {dataset ? `${dataset.name} (n° ${dataset.id})` : `Dataset n° ${model.datasetId}`}
+              </Link>
+            )}
+          </Row>
+          <Row label="Type">Fichier de poids d'un modèle</Row>
+          <Row label="Empreinte du fichier">
+            <HashDisplay value={result.fileHash} />
+          </Row>
+        </DetailList>
+
+        <div className="flex flex-wrap gap-x-8 gap-y-3">
+          <Link to={`/models/${model.id}`} className={linkClass}>
+            Voir la fiche du modèle
+          </Link>
+          <EtherscanLink registrationTx={model.registrationTx} creator={model.creator} />
         </div>
-      )}
-
-      <DetailList>
-        <Row label="Type">Fichier de poids d'un modèle</Row>
-        <Row label="Nom">{model.name}</Row>
-        <Row label="Version">{model.version}</Row>
-        <Row label="Créateur">
-          <AddressLink address={model.creator} />
-        </Row>
-        <Row label="Date d'enregistrement">{formatDate(model.registeredAt)}</Row>
-        <Row label="Dataset lié">
-          {model.datasetId === 0n ? (
-            'Aucun'
-          ) : (
-            <Link to={`/datasets/${model.datasetId}`} className={linkClass}>
-              {dataset ? `${dataset.name} (n° ${dataset.id})` : `Dataset n° ${model.datasetId}`}
-            </Link>
-          )}
-        </Row>
-        <Row label="Statut">
-          {model.deprecated ? (
-            <Badge tone="amber">Déprécié</Badge>
-          ) : (
-            <Badge tone="emerald">Actif</Badge>
-          )}
-        </Row>
-        <Row label="Intégrité de la card">
-          <CardRow card={card} uri={model.cardURI} />
-        </Row>
-        <Row label="Empreinte du fichier">
-          <HashDisplay value={result.fileHash} />
-        </Row>
-      </DetailList>
-
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Link to={`/models/${model.id}`} className={linkClass}>
-          Voir la fiche du modèle
-        </Link>
-        <EtherscanLink registrationTx={model.registrationTx} creator={model.creator} />
       </div>
     </section>
   )
@@ -128,30 +99,60 @@ function DatasetVerified({ result }: { result: Extract<VerifiedResult, { kind: '
   const { dataset, card } = result
 
   return (
-    <section className="space-y-4">
-      <VerifiedBanner fileName={result.fileName}>au dataset n° {dataset.id.toString()}</VerifiedBanner>
+    <section className={reportClass}>
+      <Verdict verified fileHash={result.fileHash} warnings={getWarnings(card)}>
+        Le fichier <strong className="wrap-anywhere">{result.fileName}</strong> correspond exactement au dataset
+        n°&nbsp;{dataset.id.toString()} enregistré sur la blockchain.
+      </Verdict>
 
-      <DetailList>
-        <Row label="Type">Fichier de données d'un dataset</Row>
-        <Row label="Nom">{dataset.name}</Row>
-        <Row label="Créateur">
-          <AddressLink address={dataset.creator} />
-        </Row>
-        <Row label="Date d'enregistrement">{formatDate(dataset.registeredAt)}</Row>
-        <Row label="Intégrité de la card">
-          <CardRow card={card} uri={dataset.cardURI} />
-        </Row>
-        <Row label="Empreinte du fichier">
-          <HashDisplay value={result.fileHash} />
-        </Row>
-      </DetailList>
+      <div className={detailsClass}>
+        <FactList>
+          <Fact label="Nom">{dataset.name}</Fact>
+          <Fact label="Créateur">
+            <AddressLink address={dataset.creator} />
+          </Fact>
+          <Fact label="Date d'enregistrement">{formatDate(dataset.registeredAt)}</Fact>
+        </FactList>
 
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Link to={`/datasets/${dataset.id}`} className={linkClass}>
-          Voir la fiche du dataset
-        </Link>
-        <EtherscanLink registrationTx={dataset.registrationTx} creator={dataset.creator} />
+        <CardUnchecked card={card} />
+
+        <DetailList>
+          <Row label="Intégrité de la card">
+            <CardRow card={card} uri={dataset.cardURI} />
+          </Row>
+          <Row label="Type">Fichier de données d'un dataset</Row>
+          <Row label="Empreinte du fichier">
+            <HashDisplay value={result.fileHash} />
+          </Row>
+        </DetailList>
+
+        <div className="flex flex-wrap gap-x-8 gap-y-3">
+          <Link to={`/datasets/${dataset.id}`} className={linkClass}>
+            Voir la fiche du dataset
+          </Link>
+          <EtherscanLink registrationTx={dataset.registrationTx} creator={dataset.creator} />
+        </div>
       </div>
     </section>
+  )
+}
+
+/** Card injoignable : le fichier est vérifié, mais on n'a pas pu contrôler sa description. */
+function CardUnchecked({ card }: { card: CardIntegrity }) {
+  if (card.status !== 'unavailable') return null
+  return (
+    <Alert tone="warn" title="Card non contrôlée">
+      Le fichier est bien authentique, mais sa card n'a pas pu être téléchargée pour être comparée à l'empreinte
+      enregistrée.
+    </Alert>
+  )
+}
+
+/** Lien Etherscan vers la transaction d'enregistrement, ou à défaut vers le créateur. */
+function EtherscanLink({ registrationTx, creator }: { registrationTx: TxHash | null; creator: string }) {
+  return registrationTx ? (
+    <ExternalAnchor href={explorerTxUrl(registrationTx)}>Voir la transaction sur Etherscan</ExternalAnchor>
+  ) : (
+    <ExternalAnchor href={explorerAddressUrl(creator)}>Voir le créateur sur Etherscan</ExternalAnchor>
   )
 }

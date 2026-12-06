@@ -13,13 +13,15 @@ import {
   type DatasetRecord,
   type RegistryService,
 } from '../../services/index.ts'
+import { Alert } from '../Alert.tsx'
 import { FileDropzone } from '../FileDropzone.tsx'
 import { HashDisplay } from '../HashDisplay.tsx'
-import { linkClass, secondaryButton } from '../styles.ts'
+import { DetailList, Row } from '../RecordDetails.tsx'
+import { inputClass, linkClass, panelClass, secondaryButton, sectionTitle } from '../styles.ts'
 import { CardDownload } from './CardDownload.tsx'
-import { CardForm, type FieldDef } from './CardForm.tsx'
+import { CardForm, type FieldGroup } from './CardForm.tsx'
 import { FileLookupStatus } from './FileLookupStatus.tsx'
-import { DetailRow, StepSummary } from './StepSummary.tsx'
+import { StepSummary } from './StepSummary.tsx'
 
 interface DatasetStepProps {
   registry: RegistryService
@@ -64,7 +66,7 @@ function DatasetPicker({
 
   return (
     <div className="space-y-6">
-      <p className="text-slate-600">
+      <p className="max-w-3xl text-lg text-muted">
         Déposez le fichier de données d'entraînement (CSV, archive…). S'il est déjà enregistré, il sera réutilisé ;
         sinon vous remplirez sa dataset card.
       </p>
@@ -125,8 +127,8 @@ function ExistingByHash({
   }
 
   return (
-    <form onSubmit={search} className="space-y-2 rounded-lg border border-slate-200 bg-white p-4">
-      <label htmlFor="dataset-hash" className="block text-sm font-medium text-slate-700">
+    <form onSubmit={search} className={`space-y-3 p-5 ${panelClass}`}>
+      <label htmlFor="dataset-hash" className="block font-semibold text-ink">
         Ou réutilisez un dataset déjà enregistré à partir de son hash
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -136,16 +138,16 @@ function ExistingByHash({
           onChange={(e) => setValue(e.target.value)}
           placeholder="0x…"
           spellCheck={false}
-          className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 font-mono text-sm"
+          className={`font-mono ${inputClass}`}
         />
         <button type="submit" disabled={disabled || searching} className={secondaryButton}>
           {searching ? 'Recherche…' : 'Rechercher'}
         </button>
       </div>
       {message && (
-        <p role="alert" className="text-sm text-red-700">
+        <Alert tone="bad" role="alert">
           {message}
-        </p>
+        </Alert>
       )}
     </form>
   )
@@ -154,13 +156,23 @@ function ExistingByHash({
 type DatasetField = 'name' | 'source' | 'collectionMethod' | 'size' | 'license' | 'preprocessing'
 
 /** Champs de la dataset card (backend/schemas/dataset_card.schema.json). */
-const DATASET_FIELDS: FieldDef<DatasetField>[] = [
-  { name: 'name', label: 'Nom du dataset', required: true, placeholder: 'iris-dataset (sans espace)' },
-  { name: 'source', label: 'Source', required: true, placeholder: 'URL ou organisme d’origine' },
-  { name: 'collectionMethod', label: 'Méthode de collecte', required: true, multiline: true },
-  { name: 'size', label: 'Taille', required: true, placeholder: '150 lignes, 5 colonnes' },
-  { name: 'license', label: 'Licence', required: true, placeholder: 'CC-BY-4.0' },
-  { name: 'preprocessing', label: 'Prétraitements', multiline: true, placeholder: 'Normalisation, suppression des doublons…' },
+const DATASET_GROUPS: FieldGroup<DatasetField>[] = [
+  {
+    title: 'Identité',
+    fields: [
+      { name: 'name', label: 'Nom du dataset', required: true, placeholder: 'iris-dataset (sans espace)' },
+      { name: 'license', label: 'Licence', required: true, placeholder: 'CC-BY-4.0' },
+    ],
+  },
+  {
+    title: 'Origine et contenu',
+    fields: [
+      { name: 'source', label: 'Source', required: true, placeholder: 'URL ou organisme d’origine' },
+      { name: 'size', label: 'Taille', required: true, placeholder: '150 lignes, 5 colonnes' },
+      { name: 'collectionMethod', label: 'Méthode de collecte', required: true, multiline: true },
+      { name: 'preprocessing', label: 'Prétraitements', multiline: true, placeholder: 'Normalisation, suppression des doublons…' },
+    ],
+  },
 ]
 
 const EMPTY_DATASET: Record<DatasetField, string> = {
@@ -201,15 +213,15 @@ function NewDatasetForm({
   }
 
   return (
-    <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-5">
+    <section className={`space-y-6 p-6 ${panelClass}`}>
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Nouveau dataset</h2>
-        <p className="text-sm text-slate-600">
+        <h3 className={sectionTitle}>Nouveau dataset</h3>
+        <p className="mt-1 text-muted">
           {fileName} n'est pas encore enregistré. Décrivez-le pour générer sa dataset card.
         </p>
       </div>
       <CardForm
-        fields={DATASET_FIELDS}
+        groups={DATASET_GROUPS}
         values={values}
         onChange={(name, value) => setValues((v) => ({ ...v, [name]: value }))}
         onSubmit={() => void generate()}
@@ -217,11 +229,11 @@ function NewDatasetForm({
         submitLabel="Générer la dataset card"
         error={error}
       >
-        <dl>
-          <DetailRow label="data_sha256">
+        <DetailList>
+          <Row label="data_sha256">
             <HashDisplay value={dataHash} />
-          </DetailRow>
-        </dl>
+          </Row>
+        </DetailList>
       </CardForm>
     </section>
   )
@@ -232,21 +244,21 @@ function DatasetSummary({ dataset, onEdit }: { dataset: DatasetChoice; onEdit: (
     const { record } = dataset
     return (
       <StepSummary title={`Dataset déjà enregistré : n° ${record.id}`} editLabel="Changer de dataset" onEdit={onEdit}>
-        <dl className="space-y-2">
-          <DetailRow label="Nom">
+        <DetailList>
+          <Row label="Nom">
             <Link to={`/datasets/${record.id}`} className={linkClass}>
               {record.name}
             </Link>
-          </DetailRow>
-          <DetailRow label="Créateur">
-            <span className="font-mono">{shortenAddress(record.creator)}</span>
-          </DetailRow>
-          <DetailRow label="Enregistré le">{formatDate(record.registeredAt)}</DetailRow>
-          <DetailRow label="data_sha256">
+          </Row>
+          <Row label="Créateur">
+            {shortenAddress(record.creator)}
+          </Row>
+          <Row label="Enregistré le">{formatDate(record.registeredAt)}</Row>
+          <Row label="data_sha256">
             <HashDisplay value={record.dataHash} />
-          </DetailRow>
-        </dl>
-        <p className="text-sm text-slate-600">
+          </Row>
+        </DetailList>
+        <p className="text-muted">
           Ce dataset sera lié au modèle sans nouvelle transaction : sa card existante est conservée.
         </p>
       </StepSummary>
@@ -256,12 +268,12 @@ function DatasetSummary({ dataset, onEdit }: { dataset: DatasetChoice; onEdit: (
   const { card } = dataset.draft
   return (
     <StepSummary title={`Nouveau dataset : ${card.name}`} editLabel="Changer de dataset" onEdit={onEdit}>
-      <dl className="space-y-2">
-        <DetailRow label="Fichier">{dataset.fileName}</DetailRow>
-        <DetailRow label="data_sha256">
+      <DetailList>
+        <Row label="Fichier">{dataset.fileName}</Row>
+        <Row label="data_sha256">
           <HashDisplay value={dataset.dataHash} />
-        </DetailRow>
-      </dl>
+        </Row>
+      </DetailList>
       <CardDownload fileName={cardFileName('dataset', card.name)} draft={dataset.draft} />
     </StepSummary>
   )

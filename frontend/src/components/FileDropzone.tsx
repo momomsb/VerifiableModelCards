@@ -1,3 +1,4 @@
+import { FileUp } from 'lucide-react'
 import { useId, useState, type DragEvent } from 'react'
 
 interface FileDropzoneProps {
@@ -29,10 +30,10 @@ export function FileDropzone({ onFile, title, hint, disabled = false }: FileDrop
   }
 
   const state = disabled
-    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+    ? 'cursor-not-allowed border-line text-muted'
     : dragging
-      ? 'border-indigo-500 bg-indigo-50 text-indigo-800'
-      : 'cursor-pointer border-slate-300 bg-white text-slate-700 hover:border-indigo-400 hover:bg-slate-50'
+      ? 'border-brand bg-brand-soft text-brand'
+      : 'cursor-pointer border-edge bg-white text-ink hover:border-brand hover:bg-brand-soft'
 
   return (
     <label
@@ -41,7 +42,7 @@ export function FileDropzone({ onFile, title, hint, disabled = false }: FileDrop
       onDragOver={onDragOver}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
-      className={`flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-12 text-center transition focus-within:ring-2 focus-within:ring-indigo-500 ${state}`}
+      className={`relative flex flex-col items-center gap-3 rounded-box border-2 border-dashed px-6 py-10 text-center transition-colors has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${state}`}
     >
       <input
         id={inputId}
@@ -53,8 +54,9 @@ export function FileDropzone({ onFile, title, hint, disabled = false }: FileDrop
           event.target.value = '' // permet de redéposer le même fichier
         }}
       />
-      <span className="pointer-events-none font-medium">{title}</span>
-      {hint && <span className="pointer-events-none max-w-md text-sm text-slate-500">{hint}</span>}
+      <FileUp className="pointer-events-none size-12" strokeWidth={1.5} />
+      <span className="pointer-events-none text-xl font-semibold">{title}</span>
+      {hint && <span className="pointer-events-none max-w-xl text-muted">{hint}</span>}
     </label>
   )
 }

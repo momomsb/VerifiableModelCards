@@ -1,7 +1,11 @@
-import { useState } from 'react'
+import { Circle, CircleCheck, LoaderCircle } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Alert } from '../components/Alert.tsx'
 import { FileDropzone } from '../components/FileDropzone.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { ProgressBar } from '../components/ProgressBar.tsx'
+import { Seal } from '../components/Seal.tsx'
+import { panelClass, primaryButton } from '../components/styles.ts'
 import { VerificationReport } from '../components/VerificationReport.tsx'
 import { useVerification, type VerificationState } from '../hooks/useVerification.ts'
 import { getDemoFiles, type DemoFile } from '../services/index.ts'
@@ -12,6 +16,22 @@ export function Verify() {
   const busy = state.status === 'running'
   const start = (file: File) => void verify(file)
 
+  // Résultat : pas de texte d'introduction, pour que le verdict occupe l'écran.
+  if (state.status === 'done') {
+    return (
+      <div className="relative">
+        <PageHeader title="Vérifier un fichier" />
+        <VerificationReport result={state.result} />
+        {/* Sous le rapport sur téléphone, en haut à droite ailleurs : pas besoin de défiler. */}
+        <div className="mt-8 sm:absolute sm:top-0 sm:right-0 sm:mt-0">
+          <button type="button" onClick={reset} className={primaryButton}>
+            Vérifier un autre fichier
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <>
       <PageHeader title="Vérifier un fichier">
@@ -21,70 +41,77 @@ export function Verify() {
         </p>
       </PageHeader>
 
-      {state.status === 'done' ? (
-        <div className="space-y-6">
-          <VerificationReport result={state.result} />
-          <button
-            type="button"
-            onClick={reset}
-            className="rounded-md bg-indigo-600 px-4 py-2 font-medium text-white shadow-sm hover:bg-indigo-700"
-          >
-            Vérifier un autre fichier
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          <FileDropzone
-            onFile={start}
-            disabled={busy}
-            title="Déposez le fichier du modèle ou du dataset ici"
-            hint="ou cliquez pour le choisir. Le fichier reste sur votre ordinateur : seule son empreinte SHA-256 est calculée, dans votre navigateur."
-          />
-          {state.status === 'running' && <Progress state={state} />}
-          {state.status === 'error' && (
-            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-900">
-              <p className="font-semibold">La vérification de {state.fileName} a échoué</p>
-              <p className="mt-1 text-sm">{state.message}</p>
-            </div>
-          )}
-          {demoFiles.length > 0 && <DemoFiles files={demoFiles} onPick={start} disabled={busy} />}
-        </div>
-      )}
+      <div className="space-y-8">
+        <FileDropzone
+          onFile={start}
+          disabled={busy}
+          title="Déposez le fichier du modèle ou du dataset ici"
+          hint="ou cliquez pour le choisir. Le fichier reste sur votre ordinateur : seule son empreinte SHA-256 est calculée, dans votre navigateur."
+        />
+        {state.status === 'running' && <Progress state={state} />}
+        {state.status === 'error' && (
+          <Alert tone="bad" role="alert" title={`La vérification de ${state.fileName} a échoué`}>
+            {state.message}
+          </Alert>
+        )}
+        {demoFiles.length > 0 && !busy && <DemoFiles files={demoFiles} onPick={start} />}
+      </div>
     </>
   )
 }
 
+const STEP_NUMBER = { hashing: 1, lookup: 2, details: 3 }
+
+/** Les trois étapes de la vérification ; le sceau se trace pendant le calcul de l'empreinte. */
 function Progress({ state }: { state: Extract<VerificationState, { status: 'running' }> }) {
-  const { step } = state
+  const { step, fileName } = state
+  const current = STEP_NUMBER[step.step]
+  const progress = step.step === 'hashing' ? step.progress : 1
+
   return (
-    <div role="status" aria-live="polite" className="rounded-lg border border-slate-200 bg-white p-4">
-      {step.step === 'hashing' ? (
-        <ProgressBar value={step.progress} label={`Calcul de l'empreinte de ${state.fileName}…`} />
-      ) : (
-        <p className="animate-pulse text-sm text-slate-600">
-          {step.step === 'lookup' ? 'Recherche dans le registre…' : 'Vérification de la fiche et de sa card…'}
-        </p>
-      )}
+    <div role="status" className={`flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:gap-10 ${panelClass}`}>
+      <Seal progress={progress} className="size-28 text-brand sm:size-36" />
+      <ol className="min-w-0 flex-1 space-y-4">
+        <ProgressStep number={1} current={current}>
+          <ProgressBar value={progress} label={`Calcul de l'empreinte de ${fileName}`} />
+        </ProgressStep>
+        <ProgressStep number={2} current={current}>
+          Recherche dans le registre
+        </ProgressStep>
+        <ProgressStep number={3} current={current}>
+          Vérification de la fiche et de sa card
+        </ProgressStep>
+      </ol>
     </div>
   )
 }
 
-function DemoFiles({ files, onPick, disabled }: { files: DemoFile[]; onPick: (file: File) => void; disabled: boolean }) {
+function ProgressStep({ number, current, children }: { number: number; current: number; children: ReactNode }) {
+  const active = number === current
+  const Icon = active ? LoaderCircle : number < current ? CircleCheck : Circle
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4">
-      <h2 className="font-medium text-slate-900">Mode démonstration</h2>
-      <p className="mt-1 text-sm text-slate-600">Essayez avec un fichier fictif du registre simulé :</p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+    <li className={`flex gap-3 ${active ? 'font-semibold text-ink' : 'text-muted'}`}>
+      <Icon className={`mt-0.5 size-5 shrink-0 text-brand ${active ? 'animate-spin' : ''}`} />
+      <div className="min-w-0 flex-1">{children}</div>
+    </li>
+  )
+}
+
+function DemoFiles({ files, onPick }: { files: DemoFile[]; onPick: (file: File) => void }) {
+  return (
+    <section>
+      <h2 className="text-lg font-semibold text-ink">Mode démonstration</h2>
+      <p className="text-muted">Essayez avec un fichier fictif du registre simulé :</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {files.map(({ label, description, file }) => (
           <button
             key={label}
             type="button"
-            disabled={disabled}
             onClick={() => onPick(file)}
-            className="rounded-md border border-slate-300 px-3 py-2 text-left hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+            className={`px-4 py-3 text-left transition-colors hover:border-brand hover:bg-brand-soft ${panelClass}`}
           >
-            <span className="block text-sm font-medium text-slate-900">{label}</span>
-            <span className="block text-xs text-slate-500">{description}</span>
+            <span className="block font-semibold text-ink">{label}</span>
+            <span className="block text-sm text-muted">{description}</span>
           </button>
         ))}
       </div>

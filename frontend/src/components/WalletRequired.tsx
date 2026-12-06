@@ -1,4 +1,5 @@
 import type { Wallet } from '../hooks/useWallet.ts'
+import { Alert } from './Alert.tsx'
 import { ConnectWallet } from './ConnectWallet.tsx'
 
 /**
@@ -13,9 +14,11 @@ export function WalletRequired({ wallet, action }: { wallet: Wallet; action: str
         ? `Votre portefeuille n’est pas sur Sepolia : changez de réseau ${action}.`
         : `Connectez MetaMask ${action}.`
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4">
-      <p className="text-sm text-amber-900">{message}</p>
-      <ConnectWallet />
-    </div>
+    <Alert tone="warn">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-semibold">{message}</p>
+        <ConnectWallet />
+      </div>
+    </Alert>
   )
 }

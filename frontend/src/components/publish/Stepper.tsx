@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { STEP_LABELS, type WizardStep } from '../../hooks/usePublishWizard.ts'
 
 const STEPS: WizardStep[] = [1, 2, 3, 4]
@@ -14,15 +15,17 @@ interface StepperProps {
 export function Stepper({ current, reachable, onSelect, disabled }: StepperProps) {
   return (
     <nav aria-label="Étapes de la publication" className="mb-8">
-      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <ol className="grid grid-cols-4 gap-2 sm:gap-4">
         {STEPS.map((step) => {
           const active = step === current
           const done = step < reachable && !active
-          const style = active
-            ? 'border-indigo-600 bg-indigo-50 text-indigo-900'
+          // Le trait au-dessus de chaque étape forme la ligne de progression.
+          const line = active || done ? 'border-brand' : 'border-line'
+          const circle = active
+            ? 'border-brand bg-brand text-white'
             : done
-              ? 'border-emerald-300 bg-white text-slate-700 hover:bg-slate-50'
-              : 'border-slate-200 bg-white text-slate-400'
+              ? 'border-brand bg-white text-brand'
+              : 'border-edge bg-white text-muted'
           return (
             <li key={step}>
               <button
@@ -30,17 +33,18 @@ export function Stepper({ current, reachable, onSelect, disabled }: StepperProps
                 onClick={() => onSelect(step)}
                 disabled={disabled || step > reachable || active}
                 aria-current={active ? 'step' : undefined}
-                className={`flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm font-medium disabled:cursor-default ${style}`}
+                className={`flex w-full items-center gap-3 border-t-4 pt-3 text-left ${line} ${
+                  active ? 'font-semibold text-ink' : 'text-muted not-disabled:hover:text-brand'
+                }`}
               >
                 <span
                   aria-hidden
-                  className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs ${
-                    done ? 'bg-emerald-100 text-emerald-700' : active ? 'bg-indigo-600 text-white' : 'bg-slate-100'
-                  }`}
+                  className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 font-semibold ${circle}`}
                 >
-                  {done ? '✓' : step}
+                  {done ? <Check className="size-5" strokeWidth={3} /> : step}
                 </span>
-                {STEP_LABELS[step]}
+                {/* Sur téléphone, seul le titre de l'étape en cours est écrit, sous le fil. */}
+                <span className="sr-only sm:not-sr-only">{STEP_LABELS[step]}</span>
               </button>
             </li>
           )

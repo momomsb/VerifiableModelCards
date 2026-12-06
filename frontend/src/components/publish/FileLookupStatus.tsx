@@ -1,26 +1,30 @@
+import { LoaderCircle } from 'lucide-react'
 import type { FileLookupState } from '../../hooks/useFileLookup.ts'
+import { Alert } from '../Alert.tsx'
 import { ProgressBar } from '../ProgressBar.tsx'
+import { panelClass } from '../styles.ts'
 
 /** Avancement du hash local puis de la recherche dans le registre. */
 export function FileLookupStatus({ state }: { state: FileLookupState<unknown> }) {
   switch (state.status) {
     case 'hashing':
       return (
-        <div role="status" className="rounded-lg border border-slate-200 bg-white p-4">
+        <div role="status" className={`p-5 ${panelClass}`}>
           <ProgressBar value={state.progress} label={`Calcul de l'empreinte de ${state.fileName}…`} />
         </div>
       )
     case 'lookup':
       return (
-        <p role="status" className="animate-pulse text-sm text-slate-600">
+        <p role="status" className={`flex items-center gap-3 p-5 font-semibold ${panelClass}`}>
+          <LoaderCircle className="size-5 shrink-0 animate-spin text-brand" />
           Recherche dans le registre…
         </p>
       )
     case 'error':
       return (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <Alert tone="bad" role="alert">
           Échec pour {state.fileName} : {state.message}
-        </p>
+        </Alert>
       )
     default:
       return null

@@ -1,3 +1,4 @@
+import { CircleCheck, ExternalLink, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { shortenAddress } from '../lib/format.ts'
 import { explorerAddressUrl, explorerTxUrl } from '../lib/network.ts'
@@ -5,83 +6,91 @@ import type { CardIntegrity } from '../services/index.ts'
 import { linkClass } from './styles.ts'
 
 /*
- * Éléments d'affichage partagés par le rapport de vérification et les fiches
- * modèle / dataset : liste de détails, badge, liens Etherscan, intégrité de la card.
+ * Éléments d'affichage partagés par le rapport de vérification, les fiches modèle / dataset
+ * et l'assistant de publication : informations, liens Etherscan, intégrité de la card.
  */
 
-/** Liste de détails (dl) encadrée ; les enfants sont des <Row>. */
-export function DetailList({ children }: { children: ReactNode }) {
-  return <dl className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">{children}</dl>
+/** Informations principales, en grand ; les enfants sont des <Fact>. */
+export function FactList({ children }: { children: ReactNode }) {
+  return <dl className="flex flex-wrap gap-x-12 gap-y-5">{children}</dl>
 }
 
-export function Row({ label, children }: { label: string; children: ReactNode }) {
+export function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1 px-4 py-3 sm:grid-cols-[12rem_1fr] sm:gap-4">
-      <dt className="text-sm font-medium text-slate-500">{label}</dt>
-      <dd className="min-w-0 text-slate-900">{children}</dd>
+    <div className="min-w-0">
+      <dt className="text-muted">{label}</dt>
+      <dd className="mt-0.5 text-xl font-semibold text-ink wrap-anywhere">{children}</dd>
     </div>
   )
 }
 
-export function Badge({ tone, children }: { tone: 'amber' | 'emerald'; children: ReactNode }) {
-  const colors = tone === 'amber' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${colors}`}>{children}</span>
+/** Informations secondaires, une par ligne ; les enfants sont des <Row>. */
+export function DetailList({ children }: { children: ReactNode }) {
+  return <dl className="divide-y divide-line border-y border-line">{children}</dl>
+}
+
+export function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1 py-3 sm:grid-cols-[13rem_1fr] sm:gap-4">
+      <dt className="text-muted">{label}</dt>
+      <dd className="min-w-0 text-ink wrap-anywhere">{children}</dd>
+    </div>
+  )
+}
+
+/** Lien vers un autre site, ouvert dans un nouvel onglet. */
+export function ExternalAnchor({ href, title, children }: { href: string; title?: string; children: ReactNode }) {
+  return (
+    <a href={href} title={title} target="_blank" rel="noreferrer" className={`wrap-anywhere ${linkClass}`}>
+      {children}
+      <ExternalLink className="ml-1 inline size-[0.8em] align-baseline" />
+    </a>
+  )
 }
 
 /** Adresse abrégée, liée à sa page Etherscan. */
 export function AddressLink({ address }: { address: string }) {
   return (
-    <a href={explorerAddressUrl(address)} target="_blank" rel="noreferrer" title={address} className={`font-mono ${linkClass}`}>
+    <ExternalAnchor href={explorerAddressUrl(address)} title={address}>
       {shortenAddress(address)}
-    </a>
+    </ExternalAnchor>
   )
 }
 
 /** Transaction abrégée liée à Etherscan, ou mention « introuvable » si le RPC n'a pas pu la retrouver. */
 export function TxLink({ txHash }: { txHash: string | null }) {
-  if (!txHash) return <span className="text-slate-500">Non retrouvée par le nœud RPC</span>
+  if (!txHash) return <span className="text-muted">Non retrouvée par le nœud RPC</span>
   return (
-    <a href={explorerTxUrl(txHash)} target="_blank" rel="noreferrer" title={txHash} className={`font-mono ${linkClass}`}>
-      {shortenAddress(txHash, 10, 8)} ↗
-    </a>
+    <ExternalAnchor href={explorerTxUrl(txHash)} title={txHash}>
+      {shortenAddress(txHash, 10, 8)}
+    </ExternalAnchor>
   )
 }
 
-export function CardIntegrityView({ card }: { card: CardIntegrity }) {
+function cardText(card: CardIntegrity): string {
   switch (card.status) {
     case 'valid':
-      return (
-        <p className="text-emerald-700">
-          <span aria-hidden="true">✓ </span>Intacte : la card correspond à l'empreinte enregistrée.
-        </p>
-      )
+      return "Intacte : la card correspond à l'empreinte enregistrée."
     case 'mismatch':
-      return (
-        <p className="text-red-700">
-          <span aria-hidden="true">✗ </span>Modifiée : la card publiée a changé depuis son enregistrement.
-        </p>
-      )
+      return 'Modifiée : la card publiée a changé depuis son enregistrement.'
     case 'unavailable':
-      return (
-        <p className="text-amber-700">
-          <span aria-hidden="true">⚠ </span>Impossible de vérifier : {card.message}
-        </p>
-      )
+      return `Impossible de vérifier : ${card.message}`
   }
 }
 
 /** Intégrité de la card suivie de son adresse (cliquable si http/https). */
 export function CardRow({ card, uri }: { card: CardIntegrity; uri: string }) {
+  const valid = card.status === 'valid'
+  const Icon = valid ? CircleCheck : TriangleAlert
   return (
     <>
-      <CardIntegrityView card={card} />
-      {/^https?:\/\//.test(uri) ? (
-        <a href={uri} target="_blank" rel="noreferrer" className="mt-1 block break-all text-xs text-indigo-700 underline">
-          {uri}
-        </a>
-      ) : (
-        <p className="mt-1 break-all text-xs text-slate-500">{uri}</p>
-      )}
+      <p className={`flex gap-2 font-semibold ${valid ? 'text-ok' : 'text-warn'}`}>
+        <Icon className="mt-0.5 size-5 shrink-0" />
+        <span className="min-w-0">{cardText(card)}</span>
+      </p>
+      <p className="mt-1 text-sm text-muted">
+        {/^https?:\/\//.test(uri) ? <ExternalAnchor href={uri}>{uri}</ExternalAnchor> : uri}
+      </p>
     </>
   )
 }
