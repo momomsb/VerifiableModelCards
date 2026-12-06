@@ -68,5 +68,3 @@ $env:VMC_SEPOLIA="1"; npx vitest run src/services/ethersRegistry.test.ts
 Sous Windows, si `npm test` échoue avec `Cannot read properties of undefined (reading 'config')`,
 le terminal est probablement ouvert sur `c:\...` (lecteur en minuscule) : vitest est alors chargé
 deux fois. Relancer depuis `C:\...` (`cd C:\chemin\vers\frontend`).
-
-Les conventions du projet sont décrites dans [CLAUDE.md](../CLAUDE.md).

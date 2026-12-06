@@ -6,7 +6,7 @@ import type { ModelSummary } from './api.ts'
  * Les pages ne dépendent que de `RegistryService` ; l'implémentation (mock ou ethers)
  * est choisie dans src/services/index.ts.
  *
- * Interface du contrat décrite dans CLAUDE.md (à confirmer avec l'équipe smart contract).
+ * Interface du contrat décrite dans contracts/API_REFERENCE.md.
  */
 
 /** Adresse Ethereum : "0x" + 40 caractères hexadécimaux. */
