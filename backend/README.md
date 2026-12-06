@@ -66,8 +66,8 @@ renvoie :
 - `422` card ou requête invalide →
   `{"detail": "...", "issues": [{"field": "model.weights_sha256", "message": "..."}]}`.
 
-**Index de recherche.** Le contrat ne permet pas de lister les modèles : le
-backend lit les événements (`ModelRegistered`, `DatasetRegistered`,
+**Index de recherche.** Le contrat ne permet pas de chercher par nom ni de lire
+l'historique en une seule requête : le backend lit les événements (`ModelRegistered`, `DatasetRegistered`,
 `ModelAttested`, `ModelDeprecated`) et les range dans une base SQLite
 (`data/index.sqlite3`). L'index se met à jour automatiquement avant chaque
 recherche (au plus une fois toutes les 15 s). Les 5 derniers blocs sont ignorés

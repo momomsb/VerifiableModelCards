@@ -103,8 +103,7 @@ suivent le format commun ("0x" + 64 hex minuscules). `training_data.dataset_id` 
 - contracts/ : Solidity, Remix IDE (compilation, tests Solidity Unit Testing, déploiement),
   MetaMask, Sepolia.
 - backend/ : Python 3.11+, FastAPI, Pydantic, web3.py, hashlib, jsonschema, pytest.
-  CLI `vmc` : `vmc register model.pkl --card model_card.json --dataset data.csv`,
-  `vmc verify model.pkl`. La CLI s'exécute sur la machine de l'utilisateur.
+  CLI `vmc` : `hash`, `verify`, `validate-card`, `show` (`vmc register` : prévu, pas encore fait). La CLI s'exécute sur la machine de l'utilisateur.
 - frontend/ : Vite, React, TypeScript, ethers v6, react-router-dom, Tailwind CSS, Vitest.
 
 ## Variables d'environnement (noms communs)

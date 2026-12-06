@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "VerifiableModelCards"
+version: 1.0.0
+abstract: >-
+  A blockchain registry that anchors the SHA-256 fingerprints of AI models,
+  model cards and datasets on Ethereum (Sepolia testnet), so that anyone can
+  check that a downloaded file is the one that was published.
+authors:
+  - family-names: "M'saboue"
+    given-names: "Mohamed"
+  - family-names: "Saadali"
+    given-names: "Achraf"
+  - name: "Douglas Youmini Claude"
+license: MIT
+repository-code: "https://github.com/momomsb/VerifiableModelCards"
+keywords:
+  - blockchain
+  - smart contract
+  - model cards
+  - machine learning provenance
+  - integrity verification

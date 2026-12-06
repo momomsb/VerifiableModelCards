@@ -2,8 +2,8 @@
 Index de recherche local (BF9 "rechercher un modèle par nom", BF12 "afficher
 l'historique des enregistrements").
 
-Le contrat ne permet pas d'itérer sur les modèles/datasets enregistrés : le
-backend écoute donc les événements ModelRegistered / DatasetRegistered /
+Le contrat ne permet ni de chercher par nom ni de lire l'historique en une
+seule requête : le backend écoute donc les événements ModelRegistered / DatasetRegistered /
 ModelAttested / ModelDeprecated (§6.1 point 6) et construit un index SQLite,
 qui reste purement informatif — la source de vérité reste toujours la
 blockchain (relue à la demande via blockchain.get_model/get_dataset).

@@ -8,7 +8,7 @@ Stack : Vite, React, TypeScript, ethers v6, react-router-dom, Tailwind CSS, Vite
 
 ## Prérequis
 
-- Node.js 20 ou plus récent
+- Node.js 22.13 (ou version 22 plus récente), ou 24 et plus
 - MetaMask (uniquement pour publier ; la vérification fonctionne sans)
 
 ## Installation
@@ -69,4 +69,4 @@ Sous Windows, si `npm test` échoue avec `Cannot read properties of undefined (r
 le terminal est probablement ouvert sur `c:\...` (lecteur en minuscule) : vitest est alors chargé
 deux fois. Relancer depuis `C:\...` (`cd C:\chemin\vers\frontend`).
 
-Les conventions du projet sont décrites dans [CLAUDE.md](CLAUDE.md).
+Les conventions du projet sont décrites dans [CLAUDE.md](../CLAUDE.md).
