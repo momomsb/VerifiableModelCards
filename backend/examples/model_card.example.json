@@ -8,11 +8,11 @@
     "type": "RandomForestClassifier",
     "framework": "scikit-learn",
     "weights_file": "model.pkl",
-    "weights_sha256": "96f44834cc109a7178d26a43bd0ac98751577428957e6d5980c3de3bf572836f"
+    "weights_sha256": "0x96f44834cc109a7178d26a43bd0ac98751577428957e6d5980c3de3bf572836f"
   },
   "training_data": {
     "dataset_id": 1,
-    "dataset_sha256": "373f805eece3ee0fe4e4baaee9da161b22f5bc1d318261d25522420df9d35b3e"
+    "dataset_sha256": "0x373f805eece3ee0fe4e4baaee9da161b22f5bc1d318261d25522420df9d35b3e"
   },
   "metrics": [
     { "name": "accuracy", "value": 0.95, "test_set": "iris_test" }

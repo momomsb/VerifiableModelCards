@@ -1,81 +1,85 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bytes32Hex } from '../lib/hash.ts'
-import type { ModelCardInput } from './api.ts'
+import type { DatasetCardInput, ModelCardInput } from './api.ts'
 import { createMockApi } from './mockApi.ts'
 import { createMockRegistry } from './mockRegistry.ts'
 
 const h = (digit: string) => `0x${digit.repeat(64)}` as Bytes32Hex
-const NOW = new Date('2026-11-22T10:00:00Z')
 
 const modelInput: ModelCardInput = {
   name: 'iris-classifier',
   version: '1.0.0',
-  description: 'Classifieur de fleurs',
-  license: 'MIT',
+  intendedUse: 'Classification de fleurs',
+  modelType: 'RandomForestClassifier',
+  framework: 'scikit-learn',
+  weightsFile: 'model.pkl',
   weightsHash: h('a'),
+  datasetHash: h('d'),
+  metrics: [{ name: 'accuracy', value: 0.95, testSet: 'iris_test' }],
+  license: 'MIT',
+}
+
+const datasetInput: DatasetCardInput = {
+  name: 'iris-dataset',
+  source: 'UCI',
+  collectionMethod: 'Mesures manuelles',
+  size: '150 lignes',
+  license: 'CC0-1.0',
+  dataHash: h('d'),
 }
 
 describe('createMockApi : génération de cards', () => {
-  it('génère une model card en snake_case sans la publier', async () => {
-    const api = createMockApi({ now: () => NOW })
-    const { card, json } = await api.generateModelCard({ ...modelInput, datasetId: 3n, datasetHash: h('d') })
+  it('génère une model card au format du schéma backend, sans la publier', async () => {
+    const { card, json } = await createMockApi().generateModelCard({ ...modelInput, datasetId: 3n })
 
     expect(card).toEqual({
-      kind: 'model',
       schema_version: '1.0',
-      generated_at: '2026-11-22T10:00:00.000Z',
       name: 'iris-classifier',
       version: '1.0.0',
-      description: 'Classifieur de fleurs',
+      intended_use: 'Classification de fleurs',
+      model: { type: 'RandomForestClassifier', framework: 'scikit-learn', weights_file: 'model.pkl', weights_sha256: h('a') },
+      training_data: { dataset_id: 3, dataset_sha256: h('d') },
+      metrics: [{ name: 'accuracy', value: 0.95, test_set: 'iris_test' }],
       license: 'MIT',
-      intended_use: null,
-      limitations: null,
-      weights_sha256: h('a'),
-      dataset_id: 3,
-      dataset_sha256: h('d'),
     })
+    // Même ordre de clés que le schéma (et donc que le backend) : schema_version en tête.
+    expect(Object.keys(card)[0]).toBe('schema_version')
     expect(json).toBe(JSON.stringify(card, null, 2))
-    expect(card).not.toHaveProperty('uri')
   })
 
-  it('met dataset_id à null pour un dataset pas encore enregistré', async () => {
-    const { card } = await createMockApi().generateModelCard({ ...modelInput, datasetHash: h('d') })
-    expect(card).toMatchObject({ dataset_id: null, dataset_sha256: h('d') })
+  it("omet dataset_id pour un dataset pas encore enregistré", async () => {
+    const { card } = await createMockApi().generateModelCard(modelInput)
+    expect(card.training_data).toEqual({ dataset_sha256: h('d') })
   })
 
-  it('génère une dataset card et supprime les espaces superflus', async () => {
-    const { card } = await createMockApi().generateDatasetCard({
-      name: ' Iris ',
-      description: '150 fleurs',
-      license: 'CC-BY-4.0',
-      source: '  ',
-      dataHash: h('d'),
+  it('génère une dataset card, retire les espaces et les champs facultatifs vides', async () => {
+    const { card } = await createMockApi().generateDatasetCard({ ...datasetInput, name: ' iris-dataset ', preprocessing: '  ' })
+    expect(card).toEqual({
+      schema_version: '1.0',
+      name: 'iris-dataset',
+      source: 'UCI',
+      collection_method: 'Mesures manuelles',
+      size: '150 lignes',
+      license: 'CC0-1.0',
+      data_sha256: h('d'),
     })
-    expect(card).toMatchObject({ kind: 'dataset', name: 'Iris', source: null, data_sha256: h('d') })
   })
 
-  it('renvoie une erreur 422 détaillée pour une card invalide', async () => {
-    const api = createMockApi()
-    const error = await api
-      .generateModelCard({ ...modelInput, name: ' ', weightsHash: '0x12' as Bytes32Hex })
+  it('renvoie une erreur 422 avec les champs du formulaire', async () => {
+    const error = await createMockApi()
+      .generateModelCard({ ...modelInput, name: 'iris classifier', framework: ' ', weightsHash: '0x12' as Bytes32Hex, metrics: [] })
       .catch((e: unknown) => e)
 
     expect(error).toMatchObject({ code: 'VALIDATION_ERROR', status: 422 })
-    expect(error).toHaveProperty(
-      'issues',
-      expect.arrayContaining([
-        expect.objectContaining({ field: 'name' }),
-        expect.objectContaining({ field: 'weightsHash' }),
-      ]),
-    )
+    const fields = (error as { issues: { field: string }[] }).issues.map((i) => i.field)
+    expect(fields).toEqual(expect.arrayContaining(['name', 'framework', 'weightsHash', 'metrics']))
   })
 
-  it('accepte une card sans datasetHash mais refuse un datasetHash ou un datasetId invalide', async () => {
+  it('refuse un datasetHash ou un datasetId invalide', async () => {
     const api = createMockApi()
-    await expect(api.generateModelCard(modelInput)).resolves.toBeDefined()
-    await expect(
-      api.generateModelCard({ ...modelInput, datasetHash: 'abc' as Bytes32Hex }),
-    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
+    await expect(api.generateModelCard({ ...modelInput, datasetHash: 'abc' as Bytes32Hex })).rejects.toMatchObject({
+      issues: [expect.objectContaining({ field: 'datasetHash' })],
+    })
     await expect(api.generateModelCard({ ...modelInput, datasetId: 0n })).rejects.toMatchObject({
       issues: [expect.objectContaining({ field: 'datasetId' })],
     })
@@ -114,7 +118,8 @@ describe('createMockApi : publication et fetchCard', () => {
 describe('createMockApi : searchModels', () => {
   async function setup() {
     const registry = createMockRegistry()
-    const base = { cardHash: h('c'), cardURI: 'mock://cards/1.json' }
+    await registry.registerDataset({ dataHash: h('d'), cardHash: h('e'), cardURI: 'mock://cards/0.json', name: 'iris-dataset' })
+    const base = { cardHash: h('c'), cardURI: 'mock://cards/1.json', datasetId: 1n }
     await registry.registerModel({ ...base, weightsHash: h('a'), name: 'iris-classifier', version: '1.0.0' })
     await registry.registerModel({ ...base, weightsHash: h('b'), name: 'mnist-cnn', version: '2.1.0' })
     return createMockApi({ registry })

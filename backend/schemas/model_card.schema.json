@@ -65,23 +65,23 @@
         "weights_sha256": {
           "type": "string",
           "description": "Empreinte SHA-256 des poids, calculée localement (BF3). Doit correspondre à weightsHash on-chain.",
-          "pattern": "^[a-f0-9]{64}$"
+          "pattern": "^0x[a-f0-9]{64}$"
         }
       }
     },
     "training_data": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["dataset_id", "dataset_sha256"],
+      "required": ["dataset_sha256"],
       "properties": {
         "dataset_id": {
           "type": "integer",
           "minimum": 1,
-          "description": "Identifiant on-chain du dataset (datasets mapping), doit exister avant l'enregistrement du modèle."
+          "description": "Optionnel : identifiant on-chain du dataset s'il est déjà enregistré. Absent quand le dataset est enregistré en même temps que le modèle ; le lien fiable est alors le datasetId on-chain."
         },
         "dataset_sha256": {
           "type": "string",
-          "pattern": "^[a-f0-9]{64}$",
+          "pattern": "^0x[a-f0-9]{64}$",
           "description": "Doit être identique au dataHash enregistré pour ce dataset_id."
         }
       }

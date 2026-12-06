@@ -12,7 +12,7 @@ describe('mockSeed', () => {
   })
 
   it('les IDs sont contigus à partir de 1', () => {
-    expect(MOCK_SEED.registry.datasets.map((d) => d.id)).toEqual([1n])
+    expect(MOCK_SEED.registry.datasets.map((d) => d.id)).toEqual([1n, 2n])
     expect(MOCK_SEED.registry.models.map((m) => m.id)).toEqual([1n, 2n, 3n])
   })
 

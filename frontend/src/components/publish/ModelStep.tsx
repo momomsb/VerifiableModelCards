@@ -3,7 +3,15 @@ import { Link } from 'react-router-dom'
 import { useFileLookup } from '../../hooks/useFileLookup.ts'
 import type { DatasetChoice, ModelDraft } from '../../hooks/usePublishWizard.ts'
 import { sha256Text, type Bytes32Hex } from '../../lib/hash.ts'
-import { NO_ID, cardFileName, type ApiService, type ModelCardInput, type RegistryService } from '../../services/index.ts'
+import { METRICS_EXAMPLE, parseMetrics } from '../../lib/metrics.ts'
+import {
+  ApiError,
+  NO_ID,
+  cardFileName,
+  type ApiService,
+  type ModelCardInput,
+  type RegistryService,
+} from '../../services/index.ts'
 import { FileDropzone } from '../FileDropzone.tsx'
 import { HashDisplay } from '../HashDisplay.tsx'
 import { linkClass } from '../styles.ts'
@@ -84,15 +92,30 @@ function ModelPicker({
   )
 }
 
-type ModelField = 'name' | 'version' | 'description' | 'license' | 'intendedUse' | 'limitations'
+type ModelField =
+  | 'name'
+  | 'version'
+  | 'modelType'
+  | 'framework'
+  | 'weightsFile'
+  | 'intendedUse'
+  | 'outOfScopeUse'
+  | 'metrics'
+  | 'limitations'
+  | 'license'
 
+/** Champs de la model card (backend/schemas/model_card.schema.json). */
 const MODEL_FIELDS: FieldDef<ModelField>[] = [
-  { name: 'name', label: 'Nom du modèle', required: true, placeholder: 'iris-classifier' },
+  { name: 'name', label: 'Nom du modèle', required: true, placeholder: 'iris-classifier (sans espace)' },
   { name: 'version', label: 'Version', required: true, placeholder: '1.0.0' },
-  { name: 'description', label: 'Description', required: true, multiline: true },
-  { name: 'license', label: 'Licence', required: true, placeholder: 'MIT' },
-  { name: 'intendedUse', label: 'Usage prévu', multiline: true },
+  { name: 'modelType', label: 'Type de modèle', required: true, placeholder: 'RandomForestClassifier' },
+  { name: 'framework', label: 'Framework', required: true, placeholder: 'scikit-learn' },
+  { name: 'weightsFile', label: 'Fichier de poids', required: true },
+  { name: 'intendedUse', label: 'Usage prévu', required: true, multiline: true },
+  { name: 'outOfScopeUse', label: 'Usages déconseillés', multiline: true },
+  { name: 'metrics', label: 'Métriques (une par ligne)', required: true, multiline: true, placeholder: METRICS_EXAMPLE },
   { name: 'limitations', label: 'Limites connues', multiline: true },
+  { name: 'license', label: 'Licence', required: true, placeholder: 'MIT' },
 ]
 
 function ModelForm({
@@ -111,10 +134,14 @@ function ModelForm({
   const [values, setValues] = useState<Record<ModelField, string>>({
     name: '',
     version: '',
-    description: '',
-    license: '',
+    modelType: '',
+    framework: '',
+    weightsFile: fileName, // pré-rempli avec le nom du fichier déposé
     intendedUse: '',
+    outOfScopeUse: '',
+    metrics: '',
     limitations: '',
+    license: '',
   })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -124,10 +151,15 @@ function ModelForm({
   const datasetHash = dataset.kind === 'existing' ? dataset.record.dataHash : dataset.dataHash
 
   async function generate() {
+    const parsed = parseMetrics(values.metrics)
+    if (!parsed.ok) {
+      setError(new ApiError('VALIDATION_ERROR', parsed.error, { issues: [{ field: 'metrics', message: parsed.error }] }))
+      return
+    }
     setSubmitting(true)
     setError(null)
     try {
-      const input: ModelCardInput = { ...values, weightsHash, datasetId, datasetHash }
+      const input: ModelCardInput = { ...values, metrics: parsed.metrics, weightsHash, datasetId, datasetHash }
       const generated = await api.generateModelCard(input)
       const cardHash = await sha256Text(generated.json)
       onGenerated({ fileName, weightsHash, draft: { ...generated, cardHash } })
@@ -161,7 +193,7 @@ function ModelForm({
               `n° ${datasetId}`
             ) : (
               <span className="text-slate-600">
-                null : le dataset sera enregistré juste avant le modèle et lié on-chain par son ID.
+                absent de la card : le dataset sera enregistré juste avant le modèle et lié on-chain par son ID.
               </span>
             )}
           </DetailRow>

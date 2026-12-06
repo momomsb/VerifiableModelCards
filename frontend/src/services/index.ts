@@ -1,9 +1,13 @@
+import { JsonRpcProvider } from 'ethers'
+import { REGISTRY_ADDRESS, REGISTRY_DEPLOY_BLOCK, RPC_URL, SEPOLIA_CHAIN_ID } from '../lib/network.ts'
 import type { ApiService } from './api.ts'
+import { createEthersRegistry } from './ethersRegistry.ts'
+import { createHttpApi } from './httpApi.ts'
 import { createMockApi, type MockApi } from './mockApi.ts'
 import { createMockRegistry, type MockRegistry } from './mockRegistry.ts'
 import { MOCK_SEED, createDemoFiles, type DemoFile } from './mockSeed.ts'
 import type { Address, RegistryService } from './registry.ts'
-import { createWalletStore, type WalletStore } from './wallet.ts'
+import { createWalletStore, getInjectedProvider, type WalletStore } from './wallet.ts'
 
 /*
  * Point d'entrée unique des services pour les pages et hooks :
@@ -13,6 +17,7 @@ import { createWalletStore, type WalletStore } from './wallet.ts'
 
 export * from './api.ts'
 export * from './cardFetch.ts'
+export * from './details.ts'
 export * from './publish.ts'
 export * from './registry.ts'
 export * from './verification.ts'
@@ -28,6 +33,8 @@ const MOCK_LATENCY_MS = 600
 let mockRegistry: MockRegistry | undefined
 let mockApi: MockApi | undefined
 let walletStore: WalletStore | undefined
+let registry: RegistryService | undefined
+let api: ApiService | undefined
 
 /** Store du portefeuille MetaMask, partagé par toute l'application (voir useWallet). */
 export function getWalletStore(): WalletStore {
@@ -46,10 +53,8 @@ export function syncMockWallet(account: Address | null, chainId: number | null):
   registry.setChainId(chainId)
 }
 
-function notAvailable(what: string): Error {
-  return new Error(
-    `${what} : implémentation réelle pas encore disponible. Définissez VITE_USE_MOCKS=true dans .env.`,
-  )
+function missingConfig(variable: string): Error {
+  return new Error(`${variable} n'est pas défini dans frontend/.env (voir .env.example), ou passez VITE_USE_MOCKS=true.`)
 }
 
 /** Registre mock partagé (le même pour getRegistry et la recherche de getApi). */
@@ -84,8 +89,15 @@ export function getDemoCardHost(): CardHost | null {
 
 export function getRegistry(): RegistryService {
   if (USE_MOCKS) return getMockRegistry()
-  // TODO : implémentation ethers dès que l'ABI (src/contracts/ModelRegistry.json) est disponible.
-  throw notAvailable('Contrat ModelRegistry')
+  if (!REGISTRY_ADDRESS) throw missingConfig('VITE_REGISTRY_ADDRESS')
+  registry ??= createEthersRegistry({
+    address: REGISTRY_ADDRESS,
+    // staticNetwork : pas de requête de détection du réseau avant chaque lecture.
+    readProvider: new JsonRpcProvider(RPC_URL, SEPOLIA_CHAIN_ID, { staticNetwork: true }),
+    deployBlock: REGISTRY_DEPLOY_BLOCK,
+    getWallet: getInjectedProvider,
+  })
+  return registry
 }
 
 function getMockApi(): MockApi {
@@ -99,7 +111,7 @@ function getMockApi(): MockApi {
 
 export function getApi(): ApiService {
   if (USE_MOCKS) return getMockApi()
-  // TODO : client HTTP vers VITE_API_URL quand les endpoints du backend sont confirmés
-  // (fetchCard = fetchCardOverHttp).
-  throw notAvailable('Backend')
+  if (!import.meta.env.VITE_API_URL) throw missingConfig('VITE_API_URL')
+  api ??= createHttpApi(import.meta.env.VITE_API_URL)
+  return api
 }

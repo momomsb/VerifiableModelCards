@@ -18,6 +18,22 @@ npm install
 cp .env.example .env   # puis renseigner les variables VITE_*
 ```
 
+## Modes : démo (mock) ou réel
+
+| `VITE_USE_MOCKS` | Contrat | Backend |
+| ---------------- | ------- | ------- |
+| `true`  | simulé en mémoire, avec des données de démo (`services/mockRegistry.ts`, `mockSeed.ts`) | simulé (`services/mockApi.ts`) |
+| `false` | vrai contrat sur Sepolia (`services/ethersRegistry.ts`) | FastAPI sur `VITE_API_URL` (`services/httpApi.ts`) |
+
+En mode réel :
+- lancer le backend (`cd backend && uvicorn app.main:app --reload`) ;
+- les lectures passent par `VITE_RPC_URL` (sans MetaMask) ; les écritures sont signées par
+  MetaMask sur Sepolia ;
+- `VITE_REGISTRY_ADDRESS` et `VITE_REGISTRY_DEPLOY_BLOCK` viennent de `contracts/deployments.md`.
+
+Le mock reproduit les règles et les raisons de revert du vrai contrat, et les mêmes cards que
+le backend : les tests restent représentatifs.
+
 ## Scripts
 
 | Commande          | Rôle                                  |
@@ -39,6 +55,12 @@ src/
   pages/        Home, Publish, Verify, ModelDetail, DatasetDetail
   services/     accès au contrat (registry) et au backend (api), mocks
   test/         configuration Vitest
+```
+
+Test de lecture du vrai contrat sur Sepolia (désactivé par défaut, réseau requis) :
+
+```powershell
+$env:VMC_SEPOLIA="1"; npx vitest run src/services/ethersRegistry.test.ts
 ```
 
 ## Dépannage

@@ -9,8 +9,10 @@ import {
 } from './registry.ts'
 
 /*
- * Vérification d'un fichier de poids, en lecture seule (aucun portefeuille requis) :
- * hash local → verifyModel → getModel → dataset lié + intégrité de la card.
+ * Vérification d'un fichier (poids d'un modèle ou données d'un dataset), en lecture seule
+ * (aucun portefeuille requis) : hash local → verifyModel et datasetIdByHash → fiche
+ * enregistrée + intégrité de la card. Le type du fichier est reconnu grâce au registre :
+ * l'utilisateur n'a pas à le préciser.
  */
 
 export type VerificationStep =
@@ -27,14 +29,26 @@ export type CardIntegrity =
   | { status: 'unavailable'; message: string }
 
 export type VerificationResult =
-  | { verified: false; fileName: string; weightsHash: Bytes32Hex }
+  /** Le hash ne correspond ni à un modèle ni à un dataset enregistré. */
+  | { verified: false; fileName: string; fileHash: Bytes32Hex }
+  /** Le fichier est le fichier de poids d'un modèle enregistré. */
   | {
       verified: true
+      kind: 'model'
       fileName: string
-      weightsHash: Bytes32Hex
+      fileHash: Bytes32Hex
       model: ModelRecord
       /** null si le modèle n'est lié à aucun dataset. */
       dataset: DatasetRecord | null
+      card: CardIntegrity
+    }
+  /** Le fichier est le fichier de données d'un dataset enregistré. */
+  | {
+      verified: true
+      kind: 'dataset'
+      fileName: string
+      fileHash: Bytes32Hex
+      dataset: DatasetRecord
       card: CardIntegrity
     }
 
@@ -44,32 +58,47 @@ export interface VerifyDeps {
   onStep?: (step: VerificationStep) => void
 }
 
-export async function verifyModelFile(file: File, deps: VerifyDeps): Promise<VerificationResult> {
+export async function verifyFile(file: File, deps: VerifyDeps): Promise<VerificationResult> {
   const { registry, api, onStep } = deps
 
   onStep?.({ step: 'hashing', progress: 0 })
-  const weightsHash = await sha256File(file, {
+  const fileHash = await sha256File(file, {
     onProgress: (progress) => onStep?.({ step: 'hashing', progress }),
   })
 
+  // Les deux recherches partent en même temps : une seule attente réseau.
   onStep?.({ step: 'lookup' })
-  const id = await registry.verifyModel(weightsHash)
-  if (id === NO_ID) return { verified: false, fileName: file.name, weightsHash }
+  const [modelId, datasetId] = await Promise.all([
+    registry.verifyModel(fileHash),
+    registry.datasetIdByHash(fileHash),
+  ])
 
-  onStep?.({ step: 'details' })
-  const model = await registry.getModel(id)
-  if (!model) {
-    throw new RegistryError(
-      'RPC_ERROR',
-      `Le registre indique le modèle n° ${id} mais ne renvoie pas ses détails.`,
-    )
+  // Un même fichier pourrait en théorie être enregistré comme modèle et comme dataset :
+  // le modèle est alors privilégié.
+  if (modelId !== NO_ID) {
+    onStep?.({ step: 'details' })
+    const model = await registry.getModel(modelId)
+    if (!model) throw inconsistent('modèle', modelId)
+    const [dataset, card] = await Promise.all([
+      model.datasetId === NO_ID ? null : registry.getDataset(model.datasetId),
+      checkCardIntegrity(api, model.cardURI, model.cardHash),
+    ])
+    return { verified: true, kind: 'model', fileName: file.name, fileHash, model, dataset, card }
   }
 
-  const [dataset, card] = await Promise.all([
-    model.datasetId === NO_ID ? null : registry.getDataset(model.datasetId),
-    checkCardIntegrity(api, model.cardURI, model.cardHash),
-  ])
-  return { verified: true, fileName: file.name, weightsHash, model, dataset, card }
+  if (datasetId !== NO_ID) {
+    onStep?.({ step: 'details' })
+    const dataset = await registry.getDataset(datasetId)
+    if (!dataset) throw inconsistent('dataset', datasetId)
+    const card = await checkCardIntegrity(api, dataset.cardURI, dataset.cardHash)
+    return { verified: true, kind: 'dataset', fileName: file.name, fileHash, dataset, card }
+  }
+
+  return { verified: false, fileName: file.name, fileHash }
+}
+
+function inconsistent(kind: string, id: bigint): RegistryError {
+  return new RegistryError('RPC_ERROR', `Le registre indique le ${kind} n° ${id} mais ne renvoie pas ses détails.`)
 }
 
 /** Télécharge la card et compare son hash à celui enregistré sur la blockchain. */

@@ -1,15 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { isBytes32Hex, type Bytes32Hex } from '../lib/hash.ts'
 import { MOCK_ACCOUNT, MOCK_REVERT, createMockRegistry } from './mockRegistry.ts'
-import { ZERO_HASH, type Address, type RegisterModelInput } from './registry.ts'
+import { ZERO_HASH, type Address, type DatasetRecord, type RegisterModelInput } from './registry.ts'
 
 const h = (digit: string) => `0x${digit.repeat(64)}` as Bytes32Hex
 const OTHER_ACCOUNT: Address = '0xb0b0000000000000000000000000000000000002'
 const NOW = new Date('2026-11-22T10:00:00Z')
-
-function setup() {
-  return createMockRegistry({ now: () => NOW })
-}
 
 const dataset = (dataHash = h('d')) => ({
   dataHash,
@@ -18,12 +14,26 @@ const dataset = (dataHash = h('d')) => ({
   name: 'Iris',
 })
 
+/** Dataset n° 1 déjà présent : le contrat exige un dataset existant pour enregistrer un modèle. */
+const EXISTING_DATASET: DatasetRecord = {
+  id: 1n,
+  ...dataset(h('f')),
+  creator: MOCK_ACCOUNT,
+  registeredAt: NOW,
+  registrationTx: null,
+}
+
+function setup(withDataset = false) {
+  return createMockRegistry({ now: () => NOW, initial: withDataset ? { datasets: [EXISTING_DATASET] } : undefined })
+}
+
 const model = (overrides: Partial<RegisterModelInput> = {}): RegisterModelInput => ({
   weightsHash: h('a'),
   cardHash: h('b'),
   cardURI: 'mock://cards/2.json',
   name: 'iris-classifier',
   version: '1.0.0',
+  datasetId: 1n,
   ...overrides,
 })
 
@@ -95,11 +105,11 @@ describe('createMockRegistry : modèles', () => {
   })
 
   it('verifyModel renvoie 0n pour un hash inconnu', async () => {
-    await expect(setup().verifyModel(h('f'))).resolves.toBe(0n)
+    await expect(setup(true).verifyModel(h('f'))).resolves.toBe(0n)
   })
 
   it('revert si les poids sont déjà enregistrés', async () => {
-    const registry = setup()
+    const registry = setup(true)
     await registry.registerModel(model())
     await expect(registry.registerModel(model({ version: '2.0.0' }))).rejects.toMatchObject({
       code: 'CONTRACT_REVERT',
@@ -108,7 +118,7 @@ describe('createMockRegistry : modèles', () => {
   })
 
   it('revert si le dataset ou le parent est inexistant', async () => {
-    const registry = setup()
+    const registry = setup(true)
     await expect(registry.registerModel(model({ datasetId: 7n }))).rejects.toMatchObject({
       reason: MOCK_REVERT.datasetNotFound,
     })
@@ -118,14 +128,14 @@ describe('createMockRegistry : modèles', () => {
   })
 
   it('accepte un parent existant', async () => {
-    const registry = setup()
+    const registry = setup(true)
     await registry.registerModel(model())
     const child = await registry.registerModel(model({ weightsHash: h('e'), parentId: 1n }))
     await expect(registry.getModel(child.id)).resolves.toMatchObject({ parentId: 1n })
   })
 
   it('le second de deux enregistrements concurrents du même hash revert', async () => {
-    const registry = setup()
+    const registry = setup(true)
     const results = await Promise.allSettled([
       registry.registerModel(model()),
       registry.registerModel(model()),
@@ -136,7 +146,7 @@ describe('createMockRegistry : modèles', () => {
 
 describe('createMockRegistry : dépréciation', () => {
   it('le créateur peut déprécier son modèle, une seule fois', async () => {
-    const registry = setup()
+    const registry = setup(true)
     await registry.registerModel(model())
     await registry.deprecate(1n, 'biais détecté')
 
@@ -150,7 +160,7 @@ describe('createMockRegistry : dépréciation', () => {
   })
 
   it("revert si msg.sender n'est pas le créateur", async () => {
-    const registry = setup()
+    const registry = setup(true)
     await registry.registerModel(model())
     registry.setSender(OTHER_ACCOUNT)
     await expect(registry.deprecate(1n, 'raison')).rejects.toMatchObject({
@@ -160,14 +170,14 @@ describe('createMockRegistry : dépréciation', () => {
   })
 
   it('compare les adresses sans tenir compte de la casse (checksum)', async () => {
-    const registry = setup()
+    const registry = setup(true)
     await registry.registerModel(model())
     registry.setSender(MOCK_ACCOUNT.toUpperCase().replace('0X', '0x') as Address)
     await expect(registry.deprecate(1n, 'raison')).resolves.toHaveProperty('txHash')
   })
 
   it('revert pour un modèle inexistant', async () => {
-    await expect(setup().deprecate(3n, 'raison')).rejects.toMatchObject({
+    await expect(setup(true).deprecate(3n, 'raison')).rejects.toMatchObject({
       reason: MOCK_REVERT.modelNotFound,
     })
   })
@@ -181,7 +191,7 @@ describe('createMockRegistry : portefeuille et transactions', () => {
   })
 
   it('échoue avec WRONG_NETWORK hors Sepolia', async () => {
-    const registry = setup()
+    const registry = setup(true)
     registry.setChainId(1)
     await expect(registry.registerModel(model())).rejects.toMatchObject({ code: 'WRONG_NETWORK' })
     registry.setChainId(11155111)
@@ -189,14 +199,14 @@ describe('createMockRegistry : portefeuille et transactions', () => {
   })
 
   it('simule un refus de signature sur la prochaine écriture seulement', async () => {
-    const registry = setup()
+    const registry = setup(true)
     registry.rejectNextWrite()
     await expect(registry.registerModel(model())).rejects.toMatchObject({ code: 'ACTION_REJECTED' })
     await expect(registry.registerModel(model())).resolves.toMatchObject({ id: 1n })
   })
 
   it('appelle onSubmitted avec le hash de transaction, sauf en cas de revert', async () => {
-    const registry = setup()
+    const registry = setup(true)
     const onSubmitted = vi.fn()
 
     const { txHash } = await registry.registerModel(model(), { onSubmitted })
@@ -208,7 +218,7 @@ describe('createMockRegistry : portefeuille et transactions', () => {
   })
 
   it('renvoie des copies : modifier un résultat ne change pas le registre', async () => {
-    const registry = setup()
+    const registry = setup(true)
     await registry.registerModel(model())
     const record = await registry.getModel(1n)
     record!.name = 'modifié'

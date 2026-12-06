@@ -14,10 +14,10 @@ export function Verify() {
 
   return (
     <>
-      <PageHeader title="Vérifier un modèle">
+      <PageHeader title="Vérifier un fichier">
         <p>
-          Déposez un fichier de poids pour savoir s'il correspond à un modèle publié. MetaMask n'est pas
-          nécessaire.
+          Déposez un fichier de poids ou un fichier de données pour savoir s'il correspond à un modèle ou à un
+          dataset publié. MetaMask n'est pas nécessaire.
         </p>
       </PageHeader>
 
@@ -37,7 +37,7 @@ export function Verify() {
           <FileDropzone
             onFile={start}
             disabled={busy}
-            title="Déposez le fichier de poids du modèle ici"
+            title="Déposez le fichier du modèle ou du dataset ici"
             hint="ou cliquez pour le choisir. Le fichier reste sur votre ordinateur : seule son empreinte SHA-256 est calculée, dans votre navigateur."
           />
           {state.status === 'running' && <Progress state={state} />}
@@ -62,7 +62,7 @@ function Progress({ state }: { state: Extract<VerificationState, { status: 'runn
         <ProgressBar value={step.progress} label={`Calcul de l'empreinte de ${state.fileName}…`} />
       ) : (
         <p className="animate-pulse text-sm text-slate-600">
-          {step.step === 'lookup' ? 'Recherche dans le registre…' : 'Vérification de la card et du dataset…'}
+          {step.step === 'lookup' ? 'Recherche dans le registre…' : 'Vérification de la fiche et de sa card…'}
         </p>
       )}
     </div>

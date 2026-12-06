@@ -1,12 +1,15 @@
 import { bufferToHex, type Bytes32Hex } from '../lib/hash.ts'
 import { SEPOLIA_CHAIN_ID } from '../lib/network.ts'
 import {
+  CONTRACT_REVERT,
   NO_ID,
   RegistryError,
   ZERO_HASH,
   assertBytes32,
   assertId,
+  revertError,
   type Address,
+  type AttestationRecord,
   type DatasetRecord,
   type ModelRecord,
   type RegisterDatasetInput,
@@ -20,9 +23,9 @@ import {
 
 /*
  * Implémentation factice du contrat ModelRegistry, en mémoire (perdue au rechargement).
- * Simule : IDs à partir de 1, horodatage, msg.sender, refus de signature et reverts
- * (hash déjà enregistré, dataset/modèle inexistant, dépréciation par un tiers).
- * Les raisons de revert sont à aligner sur celles du vrai contrat.
+ * Simule : IDs à partir de 1, horodatage, msg.sender, refus de signature et reverts.
+ * Les règles et les raisons de revert reproduisent celles du vrai contrat
+ * (contracts/ModelRegistry.sol), dans le même ordre de vérification.
  */
 
 /** Compte utilisé par défaut comme msg.sender. */
@@ -38,7 +41,11 @@ export interface MockRegistryOptions {
   /** Horloge utilisée pour `registeredAt`. Défaut : la date courante. */
   now?: () => Date
   /** Enregistrements présents dès le départ (IDs 1, 2, 3... contigus). */
-  initial?: { datasets?: DatasetRecord[]; models?: ModelRecord[] }
+  initial?: {
+    datasets?: DatasetRecord[]
+    models?: ModelRecord[]
+    attestations?: (AttestationRecord & { modelId: bigint })[]
+  }
 }
 
 /** RegistryService + commandes de pilotage réservées au mode mock. */
@@ -54,27 +61,20 @@ export interface MockRegistry extends RegistryService {
   listModels(): ModelRecord[]
 }
 
-/** Raisons de revert simulées. */
+/** Raisons de revert du mock : celles du vrai contrat (voir CONTRACT_REVERT). */
 export const MOCK_REVERT = {
-  zeroHash: 'hash nul',
-  emptyName: 'nom vide',
-  emptyVersion: 'version vide',
-  emptyCardURI: 'cardURI vide',
-  emptyReason: 'raison vide',
-  datasetAlreadyRegistered: 'dataset déjà enregistré',
-  modelAlreadyRegistered: 'modèle déjà enregistré',
-  datasetNotFound: 'dataset inexistant',
-  parentNotFound: 'modèle parent inexistant',
-  modelNotFound: 'modèle inexistant',
-  notCreator: 'seul le créateur peut déprécier ce modèle',
-  alreadyDeprecated: 'modèle déjà déprécié',
+  zeroHash: CONTRACT_REVERT.nullHash,
+  missingMetadata: CONTRACT_REVERT.missingMetadata,
+  datasetAlreadyRegistered: CONTRACT_REVERT.datasetAlreadyRegistered,
+  modelAlreadyRegistered: CONTRACT_REVERT.modelAlreadyRegistered,
+  datasetNotFound: CONTRACT_REVERT.unknownDataset,
+  parentNotFound: CONTRACT_REVERT.unknownParent,
+  modelNotFound: CONTRACT_REVERT.unknownModel,
+  notCreator: CONTRACT_REVERT.notCreator,
+  alreadyDeprecated: CONTRACT_REVERT.alreadyDeprecated,
 } as const
 
-function revert(reason: string): RegistryError {
-  return new RegistryError('CONTRACT_REVERT', `Transaction rejetée par le contrat : ${reason}.`, {
-    reason,
-  })
-}
+const revert = (reason: string) => revertError(reason)
 
 function sameAddress(a: Address, b: Address): boolean {
   return a.toLowerCase() === b.toLowerCase()
@@ -96,6 +96,7 @@ export function createMockRegistry(options: MockRegistryOptions = {}): MockRegis
   const models = new Map<bigint, ModelRecord>()
   const datasetIds = new Map<Bytes32Hex, bigint>() // dataHash -> id
   const modelIds = new Map<Bytes32Hex, bigint>() // weightsHash -> id
+  const attestations = new Map<bigint, AttestationRecord[]>() // modelId -> attestations
 
   for (const record of options.initial?.datasets ?? []) {
     datasets.set(record.id, structuredClone(record))
@@ -104,6 +105,9 @@ export function createMockRegistry(options: MockRegistryOptions = {}): MockRegis
   for (const record of options.initial?.models ?? []) {
     models.set(record.id, structuredClone(record))
     modelIds.set(record.weightsHash, record.id)
+  }
+  for (const { modelId, ...record } of options.initial?.attestations ?? []) {
+    attestations.set(modelId, [...(attestations.get(modelId) ?? []), structuredClone(record)])
   }
 
   function wait(): Promise<void> {
@@ -165,15 +169,18 @@ export function createMockRegistry(options: MockRegistryOptions = {}): MockRegis
       return read(() => datasetIds.get(dataHash) ?? NO_ID)
     },
 
+    async getAttestations(modelId) {
+      return read(() => attestations.get(modelId) ?? [])
+    },
+
     async registerDataset(input: RegisterDatasetInput, writeOptions: WriteOptions = {}): Promise<RegisterResult> {
       assertBytes32(input.dataHash, 'dataHash')
       assertBytes32(input.cardHash, 'cardHash')
       return transact(
         () => {
-          if (input.dataHash === ZERO_HASH) throw revert(MOCK_REVERT.zeroHash)
-          if (input.name.trim() === '') throw revert(MOCK_REVERT.emptyName)
-          if (input.cardURI.trim() === '') throw revert(MOCK_REVERT.emptyCardURI)
+          if (input.dataHash === ZERO_HASH || input.cardHash === ZERO_HASH) throw revert(MOCK_REVERT.zeroHash)
           if (datasetIds.has(input.dataHash)) throw revert(MOCK_REVERT.datasetAlreadyRegistered)
+          if (input.name === '' || input.cardURI === '') throw revert(MOCK_REVERT.missingMetadata)
         },
         (from, txHash) => {
           const id = BigInt(datasets.size + 1)
@@ -203,13 +210,11 @@ export function createMockRegistry(options: MockRegistryOptions = {}): MockRegis
       assertId(parentId, 'parentId')
       return transact(
         () => {
-          if (input.weightsHash === ZERO_HASH) throw revert(MOCK_REVERT.zeroHash)
-          if (input.name.trim() === '') throw revert(MOCK_REVERT.emptyName)
-          if (input.version.trim() === '') throw revert(MOCK_REVERT.emptyVersion)
-          if (input.cardURI.trim() === '') throw revert(MOCK_REVERT.emptyCardURI)
+          if (input.weightsHash === ZERO_HASH || input.cardHash === ZERO_HASH) throw revert(MOCK_REVERT.zeroHash)
           if (modelIds.has(input.weightsHash)) throw revert(MOCK_REVERT.modelAlreadyRegistered)
-          if (datasetId !== NO_ID && !datasets.has(datasetId)) throw revert(MOCK_REVERT.datasetNotFound)
+          if (!datasets.has(datasetId)) throw revert(MOCK_REVERT.datasetNotFound) // datasetId 0 refusé aussi
           if (parentId !== NO_ID && !models.has(parentId)) throw revert(MOCK_REVERT.parentNotFound)
+          if (input.name === '' || input.cardURI === '') throw revert(MOCK_REVERT.missingMetadata)
         },
         (from, txHash) => {
           const id = BigInt(models.size + 1)
@@ -242,7 +247,6 @@ export function createMockRegistry(options: MockRegistryOptions = {}): MockRegis
           if (!model) throw revert(MOCK_REVERT.modelNotFound)
           if (!sameAddress(model.creator, from)) throw revert(MOCK_REVERT.notCreator)
           if (model.deprecated) throw revert(MOCK_REVERT.alreadyDeprecated)
-          if (reason.trim() === '') throw revert(MOCK_REVERT.emptyReason)
         },
         () => {
           const model = models.get(modelId)!

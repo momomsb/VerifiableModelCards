@@ -28,3 +28,12 @@ export function explorerAddressUrl(address: string): string {
 export function explorerTxUrl(txHash: string): string {
   return `${EXPLORER_URL}/tx/${txHash}`
 }
+
+/** Adresse du contrat ModelRegistry sur Sepolia (voir contracts/deployments.md). */
+export const REGISTRY_ADDRESS = import.meta.env.VITE_REGISTRY_ADDRESS ?? ''
+
+/**
+ * Bloc de déploiement du contrat : point de départ des recherches d'événements
+ * (transaction d'enregistrement, motif de dépréciation). 0 si non renseigné.
+ */
+export const REGISTRY_DEPLOY_BLOCK = Number.parseInt(import.meta.env.VITE_REGISTRY_DEPLOY_BLOCK ?? '0', 10) || 0

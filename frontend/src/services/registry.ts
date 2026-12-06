@@ -55,6 +55,15 @@ export interface ModelRecord {
   deprecationReason: string
 }
 
+/** Attestation d'un auditeur (rôle AUDITOR_ROLE) sur un modèle. */
+export interface AttestationRecord {
+  auditor: Address
+  /** SHA-256 du rapport d'audit. */
+  reportHash: Bytes32Hex
+  reportURI: string
+  attestedAt: Date
+}
+
 export interface RegisterDatasetInput {
   dataHash: Bytes32Hex
   cardHash: Bytes32Hex
@@ -68,7 +77,7 @@ export interface RegisterModelInput {
   cardURI: string
   name: string
   version: string
-  /** Par défaut 0n (aucun dataset). */
+  /** Dataset source : obligatoire pour le contrat (ID ≥ 1 existant, sinon revert « unknown dataset »). */
   datasetId?: bigint
   /** Par défaut 0n (aucun parent). */
   parentId?: bigint
@@ -99,6 +108,8 @@ export interface RegistryService {
   getDataset(id: bigint): Promise<DatasetRecord | null>
   /** ID du dataset dont les données ont ce hash, 0n si inconnu. */
   datasetIdByHash(dataHash: Bytes32Hex): Promise<bigint>
+  /** Attestations du modèle, de la plus ancienne à la plus récente. [] si l'ID n'existe pas. */
+  getAttestations(modelId: bigint): Promise<AttestationRecord[]>
 
   // Écritures : signées via MetaMask (msg.sender = compte connecté).
 
@@ -137,6 +148,45 @@ export class RegistryError extends Error {
     this.code = code
     this.reason = options.reason
   }
+}
+
+/**
+ * Raisons de revert du contrat ModelRegistry (require), telles que renvoyées par la chaîne.
+ * Voir contracts/API_REFERENCE.md. Le mock renvoie exactement les mêmes.
+ */
+export const CONTRACT_REVERT = {
+  nullHash: 'null hash',
+  datasetAlreadyRegistered: 'dataset already registered',
+  modelAlreadyRegistered: 'model already registered',
+  unknownDataset: 'unknown dataset',
+  unknownParent: 'unknown parent',
+  missingMetadata: 'missing metadata',
+  unknownModel: 'unknown model',
+  notCreator: 'not creator',
+  alreadyDeprecated: 'already deprecated',
+  missingReport: 'missing report',
+  /** Erreur personnalisée d'OpenZeppelin AccessControl (rôle manquant). */
+  unauthorized: 'AccessControlUnauthorizedAccount',
+} as const
+
+const REVERT_MESSAGES: Record<string, string> = {
+  [CONTRACT_REVERT.nullHash]: 'empreinte nulle',
+  [CONTRACT_REVERT.datasetAlreadyRegistered]: 'ce dataset est déjà enregistré',
+  [CONTRACT_REVERT.modelAlreadyRegistered]: 'ce fichier de poids est déjà enregistré',
+  [CONTRACT_REVERT.unknownDataset]: "le dataset lié n'existe pas",
+  [CONTRACT_REVERT.unknownParent]: "le modèle parent n'existe pas",
+  [CONTRACT_REVERT.missingMetadata]: 'nom ou adresse de la card manquant',
+  [CONTRACT_REVERT.unknownModel]: "ce modèle n'existe pas",
+  [CONTRACT_REVERT.notCreator]: 'seul le créateur du modèle peut le déprécier',
+  [CONTRACT_REVERT.alreadyDeprecated]: 'ce modèle est déjà déprécié',
+  [CONTRACT_REVERT.missingReport]: "rapport d'audit manquant",
+  [CONTRACT_REVERT.unauthorized]: 'ce compte ne possède pas le rôle requis',
+}
+
+/** Erreur CONTRACT_REVERT avec un message en français ; `reason` garde la raison brute du contrat. */
+export function revertError(reason: string, cause?: unknown): RegistryError {
+  const text = REVERT_MESSAGES[reason] ?? reason
+  return new RegistryError('CONTRACT_REVERT', `Transaction rejetée par le contrat : ${text}.`, { reason, cause })
 }
 
 /** Lève INVALID_INPUT si `value` n'est pas un bytes32 ("0x" + 64 hex minuscules). */

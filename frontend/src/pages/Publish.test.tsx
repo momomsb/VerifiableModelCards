@@ -44,14 +44,32 @@ const fill = (label: RegExp, value: string) => fireEvent.change(screen.getByLabe
 const drop = (label: RegExp, content: string, name: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { files: [new File([content], name)] } })
 
+/** Champs obligatoires de la dataset card (schéma backend). */
+function fillDatasetCard(name: string) {
+  fill(/Nom du dataset/, name)
+  fill(/^Source/, 'Relevés internes')
+  fill(/^Méthode de collecte/, 'Capteurs')
+  fill(/^Taille/, '2 lignes')
+  fill(/^Licence/, 'CC0-1.0')
+}
+
+/** Champs obligatoires de la model card (schéma backend) ; le fichier de poids est pré-rempli. */
+function fillModelCard(name: string, version: string) {
+  fill(/Nom du modèle/, name)
+  fill(/^Version/, version)
+  fill(/^Type de modèle/, 'LinearRegression')
+  fill(/^Framework/, 'scikit-learn')
+  fill(/^Usage prévu/, 'Démonstration')
+  fill(/^Métriques/, 'r2 = 0.9')
+  fill(/^Licence/, 'MIT')
+}
+
 async function newDatasetStep() {
   drop(/Déposez le fichier du dataset/, 'a,b\n1,2\n', 'mesures.csv')
   await screen.findByRole('heading', { name: 'Nouveau dataset' })
-  fill(/Nom du dataset/, 'Mesures')
-  fill(/^Description/, 'Deux colonnes')
-  fill(/^Licence/, 'CC0-1.0')
+  fillDatasetCard('mesures')
   click('Générer la dataset card')
-  await screen.findByRole('heading', { name: 'Nouveau dataset : Mesures' })
+  await screen.findByRole('heading', { name: 'Nouveau dataset : mesures' })
   click(/Suivant/)
 }
 
@@ -64,10 +82,7 @@ async function existingDatasetStep() {
 async function modelStep() {
   drop(/Déposez le fichier de poids/, 'poids du nouveau modèle', 'modele.pkl')
   await screen.findByRole('heading', { name: 'Model card' })
-  fill(/Nom du modèle/, 'mesures-reg')
-  fill(/^Version/, '1.0.0')
-  fill(/^Description/, 'Régression')
-  fill(/^Licence/, 'MIT')
+  fillModelCard('mesures-reg', '1.0.0')
   click('Générer la model card')
   await screen.findByRole('heading', { name: 'Modèle : mesures-reg 1.0.0' })
   click(/Suivant/)
@@ -99,14 +114,15 @@ describe('page Publier', () => {
     await register()
 
     await screen.findByRole('heading', { name: /Modèle enregistré sur Sepolia/ })
-    expect(screen.getByRole('link', { name: 'Dataset n° 2' })).toHaveAttribute('href', '/datasets/2')
+    expect(screen.getByRole('link', { name: 'Dataset n° 3' })).toHaveAttribute('href', '/datasets/3')
     expect(screen.getByRole('link', { name: 'Modèle n° 4' })).toHaveAttribute('href', '/models/4')
     expect(screen.getAllByRole('link', { name: /Etherscan/ })).toHaveLength(2)
 
     const saved = await services.registry.getModel(4n)
-    expect(saved).toMatchObject({ name: 'mesures-reg', datasetId: 2n })
+    expect(saved).toMatchObject({ name: 'mesures-reg', datasetId: 3n })
     // La card enregistrée est bien celle qui a été publiée.
-    await expect(services.api.fetchCard(saved!.cardURI)).resolves.toContain('"dataset_id": null')
+    // Dataset enregistré en même temps : son ID est absent de la card (lien fiable = datasetId on-chain).
+    await expect(services.api.fetchCard(saved!.cardURI)).resolves.not.toContain('"dataset_id"')
   })
 
   it('réutilise un dataset existant : une seule transaction', async () => {
@@ -116,10 +132,7 @@ describe('page Publier', () => {
     drop(/Déposez le fichier de poids/, 'autres poids', 'm.pkl')
     await screen.findByRole('heading', { name: 'Model card' })
     expect(screen.getByText('n° 1')).toBeInTheDocument() // dataset_id pré-rempli
-    fill(/Nom du modèle/, 'iris-v2')
-    fill(/^Version/, '2.0.0')
-    fill(/^Description/, 'Iris')
-    fill(/^Licence/, 'MIT')
+    fillModelCard('iris-v2', '2.0.0')
     click('Générer la model card')
     await screen.findByRole('heading', { name: 'Modèle : iris-v2 2.0.0' })
     click(/Suivant/)
@@ -131,7 +144,7 @@ describe('page Publier', () => {
 
     await screen.findByRole('heading', { name: /Modèle enregistré/ })
     expect(screen.getByRole('link', { name: 'Dataset n° 1' })).toBeInTheDocument()
-    expect(services.registry.listDatasets()).toHaveLength(1)
+    expect(services.registry.listDatasets()).toHaveLength(2) // les 2 datasets de démo, aucun nouveau
   })
 
   it('refuse une card publiée qui a été modifiée', async () => {
@@ -176,10 +189,10 @@ describe('page Publier', () => {
     await register()
 
     expect(await screen.findByText('Transaction refusée dans MetaMask.')).toBeInTheDocument()
-    expect(screen.getByText('Confirmé : n° 2')).toBeInTheDocument()
+    expect(screen.getByText('Confirmé : n° 3')).toBeInTheDocument()
 
     click('Réessayer')
     await screen.findByRole('heading', { name: /Modèle enregistré/ })
-    expect(services.registry.listDatasets()).toHaveLength(2)
+    expect(services.registry.listDatasets()).toHaveLength(3)
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Bytes32Hex } from '../lib/hash.ts'
-import { MOCK_ACCOUNT, MOCK_REVERT, createMockRegistry } from './mockRegistry.ts'
+import { MOCK_ACCOUNT, createMockRegistry } from './mockRegistry.ts'
 import { cardFileName, registerPublication, type RegistrationRequest, type TxKind, type TxState } from './publish.ts'
 
 const h = (digit: string) => `0x${digit.repeat(64)}` as Bytes32Hex
@@ -84,7 +84,7 @@ describe('registerPublication', () => {
     expect(ids).toBeNull()
     expect(states.at(-1)).toEqual([
       'dataset',
-      expect.objectContaining({ status: 'failed', message: expect.stringContaining(MOCK_REVERT.datasetAlreadyRegistered) }),
+      expect.objectContaining({ status: 'failed', message: expect.stringContaining('ce dataset est déjà enregistré') }),
     ])
     expect(states.some(([tx]) => tx === 'model')).toBe(false)
   })

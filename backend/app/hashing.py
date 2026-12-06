@@ -16,17 +16,17 @@ CHUNK_SIZE = 1024 * 1024  # 1 Mo
 
 
 def sha256_file(path: str | Path) -> str:
-    """Retourne le SHA-256 hexadécimal (64 caractères, sans préfixe 0x) d'un fichier local."""
+    """SHA-256 d'un fichier local, au format commun : "0x" + 64 caractères hex minuscules."""
     h = hashlib.sha256()
     with open(path, "rb") as f:
         while chunk := f.read(CHUNK_SIZE):
             h.update(chunk)
-    return h.hexdigest()
+    return "0x" + h.hexdigest()
 
 
 def sha256_bytes(data: bytes) -> str:
-    """Retourne le SHA-256 hexadécimal d'un contenu déjà en mémoire (ex: une card téléchargée)."""
-    return hashlib.sha256(data).hexdigest()
+    """SHA-256 d'un contenu en mémoire (ex : une card), au format "0x" + 64 hex minuscules."""
+    return "0x" + hashlib.sha256(data).hexdigest()
 
 
 def hex_to_bytes32(hex_hash: str) -> bytes:

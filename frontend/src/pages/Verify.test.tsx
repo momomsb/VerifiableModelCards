@@ -25,7 +25,7 @@ function renderVerify() {
 }
 
 function dropFile(content: string, name: string) {
-  const input = screen.getByLabelText(/Déposez le fichier de poids/)
+  const input = screen.getByLabelText(/Déposez le fichier du modèle ou du dataset/)
   fireEvent.change(input, { target: { files: [new File([content], name)] } })
 }
 
@@ -57,11 +57,34 @@ describe('page Vérifier', () => {
     )
   })
 
+  it('affiche « Vérifié » pour un fichier de dataset publié', async () => {
+    renderVerify()
+    dropFile(DEMO_CONTENTS.irisData, 'iris.csv')
+
+    expect(await screen.findByRole('heading', { name: /Vérifié/ })).toBeInTheDocument()
+    expect(screen.getByText(/correspond exactement au dataset n° 1/)).toBeInTheDocument()
+    expect(row('Type')).toHaveTextContent('dataset')
+    expect(row('Nom')).toHaveTextContent('iris-demo')
+    expect(row('Créateur')).toHaveTextContent('0x5eed…c0de')
+    expect(row('Intégrité de la card')).toHaveTextContent('Intacte')
+    expect(screen.getByRole('link', { name: 'Voir la fiche du dataset' })).toHaveAttribute('href', '/datasets/1')
+    expect(screen.queryByText('Version', { selector: 'dt' })).not.toBeInTheDocument()
+  })
+
+  it('propose un dataset parmi les fichiers de démonstration', async () => {
+    renderVerify()
+    fireEvent.click(screen.getByRole('button', { name: /Dataset publié/ }))
+
+    await screen.findByRole('heading', { name: /Vérifié/ })
+    expect(row('Nom')).toHaveTextContent('iris-demo')
+  })
+
   it('affiche « Non vérifié » et l’empreinte pour un fichier inconnu', async () => {
     renderVerify()
     dropFile('contenu modifié', 'modele.bin')
 
     expect(await screen.findByRole('heading', { name: /Non vérifié/ })).toBeInTheDocument()
+    expect(screen.getByText(/aucun modèle ni\s+dataset enregistré/)).toBeInTheDocument()
     expect(screen.getByText(/modifié ou n'a jamais été publié/)).toBeInTheDocument()
     expect(screen.getByText(/^0x[0-9a-f]{64}$/)).toBeInTheDocument()
   })
@@ -72,7 +95,7 @@ describe('page Vérifier', () => {
 
     await screen.findByRole('heading', { name: /Vérifié/ })
     expect(row('Intégrité de la card')).toHaveTextContent('Modifiée')
-    expect(row('Dataset lié')).toHaveTextContent('Aucun')
+    expect(row('Dataset lié')).toHaveTextContent('avis-clients-fr')
   })
 
   it('met en avant un modèle déprécié', async () => {
@@ -87,10 +110,10 @@ describe('page Vérifier', () => {
     renderVerify()
     dropFile(DEMO_CONTENTS.unknownWeights, 'inconnu.bin')
     expect(screen.getByRole('status')).toBeInTheDocument()
-    expect(screen.getByLabelText(/Déposez le fichier de poids/)).toBeDisabled()
+    expect(screen.getByLabelText(/Déposez le fichier du modèle ou du dataset/)).toBeDisabled()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Vérifier un autre fichier' }))
-    expect(screen.getByLabelText(/Déposez le fichier de poids/)).toBeEnabled()
+    expect(screen.getByLabelText(/Déposez le fichier du modèle ou du dataset/)).toBeEnabled()
     expect(screen.queryByRole('heading', { name: /vérifié/i, level: 2 })).not.toBeInTheDocument()
   })
 })

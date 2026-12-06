@@ -3,18 +3,18 @@ import {
   ApiError,
   type ApiService,
   type DatasetCard,
-  type DatasetCardInput,
   type GeneratedCard,
   type ModelCard,
-  type ModelCardInput,
   type ValidationIssue,
 } from './api.ts'
+import { CARD_MESSAGES, datasetCardFields, formField, modelCardFields, type CardKind } from './cardFields.ts'
 import { fetchCardOverHttp } from './cardFetch.ts'
 import type { MockRegistry } from './mockRegistry.ts'
 
 /*
  * Implémentation factice du backend FastAPI, en mémoire.
- * Comme le vrai backend, il valide et met en forme les cards sans les publier.
+ * Comme le vrai backend, il valide et met en forme les cards sans les publier, avec les mêmes
+ * règles principales que backend/schemas/*.schema.json et les mêmes messages.
  * `publishCard` simule l'hébergement (GitHub, IPFS...) à une URI mock://cards/<n>.json.
  * fetchCard lit les URI mock:// en mémoire et télécharge réellement les autres (https, ipfs).
  * La recherche porte sur les modèles du registre mock.
@@ -27,8 +27,6 @@ export interface MockApiOptions {
   registry?: MockRegistry
   /** Latence simulée (ms) de chaque requête. Défaut : 0. */
   latencyMs?: number
-  /** Horloge utilisée pour `generatedAt`. Défaut : la date courante. */
-  now?: () => Date
   /** Cards déjà publiées : URI -> texte JSON exact. */
   initialCards?: Record<string, string>
 }
@@ -39,37 +37,43 @@ export interface MockApi extends ApiService {
   publishCard(json: string): Promise<string>
 }
 
-/** Champ optionnel du formulaire : chaîne vide → null dans la card. */
-function optional(value: string | undefined): string | null {
-  const trimmed = value?.trim() ?? ''
-  return trimmed === '' ? null : trimmed
-}
+const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+const VERSION_PATTERN = /^[0-9]+\.[0-9]+\.[0-9]+$/
 
-function required(value: string | undefined, field: string, issues: ValidationIssue[]): void {
-  if (value === undefined || value.trim() === '') {
-    issues.push({ field, message: 'Champ obligatoire.' })
+/** Petit validateur : accumule les erreurs avec le chemin du schéma, comme le backend. */
+function checker() {
+  const issues: { path: string; message: string }[] = []
+  const add = (path: string, message: string) => issues.push({ path, message })
+  return {
+    issues,
+    required(path: string, value: unknown) {
+      if (value === undefined || value === '') add(path, CARD_MESSAGES.required)
+      return value !== undefined && value !== ''
+    },
+    hash(path: string, value: string | undefined) {
+      if (this.required(path, value) && !isBytes32Hex(value as string)) add(path, CARD_MESSAGES.hash)
+    },
+    pattern(path: string, value: string | undefined, regex: RegExp, message: string) {
+      if (this.required(path, value) && !regex.test(value as string)) add(path, message)
+    },
   }
 }
 
-function hash(value: string | undefined, field: string, issues: ValidationIssue[], optional = false): void {
-  if (optional && value === undefined) return
-  if (value === undefined || !isBytes32Hex(value)) {
-    issues.push({ field, message: 'Hash SHA-256 attendu : "0x" + 64 caractères hexadécimaux minuscules.' })
-  }
+/** Lève une erreur 422 comme le backend, avec les champs traduits vers ceux du formulaire. */
+function throwIfInvalid(kind: CardKind, issues: { path: string; message: string }[]): void {
+  if (issues.length === 0) return
+  const mapped: ValidationIssue[] = issues.map((i) => ({ field: formField(kind, i.path), message: i.message }))
+  throw new ApiError('VALIDATION_ERROR', 'La card ne respecte pas le schéma attendu.', { status: 422, issues: mapped })
 }
 
-function throwIfInvalid(issues: ValidationIssue[]): void {
-  if (issues.length > 0) {
-    throw new ApiError('VALIDATION_ERROR', 'La card ne respecte pas le schéma attendu.', {
-      status: 422,
-      issues,
-    })
-  }
+/** Texte JSON exact de la card : schema_version en tête, puis les champs dans l'ordre du schéma. */
+function generated<T>(fields: object): GeneratedCard<T> {
+  const card = { schema_version: MOCK_CARD_SCHEMA_VERSION, ...fields } as T
+  return { card, json: JSON.stringify(card, null, 2) }
 }
 
 export function createMockApi(options: MockApiOptions = {}): MockApi {
   const latencyMs = options.latencyMs ?? 0
-  const now = options.now ?? (() => new Date())
   const published = new Map<string, string>(Object.entries(options.initialCards ?? {})) // uri -> json
   let cardCount = 0
 
@@ -77,62 +81,40 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     return latencyMs > 0 ? new Promise((resolve) => setTimeout(resolve, latencyMs)) : Promise.resolve()
   }
 
-  function generated<T>(card: T): GeneratedCard<T> {
-    return { card, json: JSON.stringify(card, null, 2) }
-  }
-
   return {
-    async generateDatasetCard(input: DatasetCardInput) {
+    async generateDatasetCard(input) {
       await wait()
-      const issues: ValidationIssue[] = []
-      required(input.name, 'name', issues)
-      required(input.description, 'description', issues)
-      required(input.license, 'license', issues)
-      hash(input.dataHash, 'dataHash', issues)
-      throwIfInvalid(issues)
-
-      const card: DatasetCard = {
-        kind: 'dataset',
-        schema_version: MOCK_CARD_SCHEMA_VERSION,
-        generated_at: now().toISOString(),
-        name: input.name.trim(),
-        description: input.description.trim(),
-        license: input.license.trim(),
-        source: optional(input.source),
-        data_sha256: input.dataHash,
-      }
-      return generated(card)
+      const fields = datasetCardFields(input)
+      const c = checker()
+      c.pattern('name', fields.name, NAME_PATTERN, CARD_MESSAGES.name)
+      c.required('source', fields.source)
+      c.required('collection_method', fields.collection_method)
+      c.required('size', fields.size)
+      c.required('license', fields.license)
+      c.hash('data_sha256', fields.data_sha256)
+      throwIfInvalid('dataset', c.issues)
+      return generated<DatasetCard>(fields)
     },
 
-    async generateModelCard(input: ModelCardInput) {
+    async generateModelCard(input) {
       await wait()
-      const issues: ValidationIssue[] = []
-      required(input.name, 'name', issues)
-      required(input.version, 'version', issues)
-      required(input.description, 'description', issues)
-      required(input.license, 'license', issues)
-      hash(input.weightsHash, 'weightsHash', issues)
-      hash(input.datasetHash, 'datasetHash', issues, true)
-      if (input.datasetId !== undefined && input.datasetId <= 0n) {
-        issues.push({ field: 'datasetId', message: 'Identifiant de dataset attendu (entier ≥ 1).' })
-      }
-      throwIfInvalid(issues)
-
-      const card: ModelCard = {
-        kind: 'model',
-        schema_version: MOCK_CARD_SCHEMA_VERSION,
-        generated_at: now().toISOString(),
-        name: input.name.trim(),
-        version: input.version.trim(),
-        description: input.description.trim(),
-        license: input.license.trim(),
-        intended_use: optional(input.intendedUse),
-        limitations: optional(input.limitations),
-        weights_sha256: input.weightsHash,
-        dataset_id: input.datasetId === undefined ? null : Number(input.datasetId),
-        dataset_sha256: input.datasetHash ?? null,
-      }
-      return generated(card)
+      const fields = modelCardFields(input)
+      const c = checker()
+      c.pattern('name', fields.name, NAME_PATTERN, CARD_MESSAGES.name)
+      c.pattern('version', fields.version, VERSION_PATTERN, CARD_MESSAGES.version)
+      c.required('intended_use', fields.intended_use)
+      c.required('model.type', fields.model.type)
+      c.required('model.framework', fields.model.framework)
+      c.required('model.weights_file', fields.model.weights_file)
+      c.hash('model.weights_sha256', fields.model.weights_sha256)
+      c.hash('training_data.dataset_sha256', fields.training_data.dataset_sha256)
+      const datasetId = fields.training_data.dataset_id
+      if (datasetId !== undefined && datasetId < 1) c.issues.push({ path: 'training_data.dataset_id', message: CARD_MESSAGES.datasetId })
+      if (fields.metrics.length === 0) c.issues.push({ path: 'metrics', message: CARD_MESSAGES.metrics })
+      fields.metrics.forEach((m, i) => c.required(`metrics.${i}.name`, m.name))
+      c.required('license', fields.license)
+      throwIfInvalid('model', c.issues)
+      return generated<ModelCard>(fields)
     },
 
     async publishCard(json: string) {

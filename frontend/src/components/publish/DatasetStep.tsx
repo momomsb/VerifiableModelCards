@@ -151,14 +151,26 @@ function ExistingByHash({
   )
 }
 
-type DatasetField = 'name' | 'description' | 'license' | 'source'
+type DatasetField = 'name' | 'source' | 'collectionMethod' | 'size' | 'license' | 'preprocessing'
 
+/** Champs de la dataset card (backend/schemas/dataset_card.schema.json). */
 const DATASET_FIELDS: FieldDef<DatasetField>[] = [
-  { name: 'name', label: 'Nom du dataset', required: true, placeholder: 'Iris' },
-  { name: 'description', label: 'Description', required: true, multiline: true },
+  { name: 'name', label: 'Nom du dataset', required: true, placeholder: 'iris-dataset (sans espace)' },
+  { name: 'source', label: 'Source', required: true, placeholder: 'URL ou organisme d’origine' },
+  { name: 'collectionMethod', label: 'Méthode de collecte', required: true, multiline: true },
+  { name: 'size', label: 'Taille', required: true, placeholder: '150 lignes, 5 colonnes' },
   { name: 'license', label: 'Licence', required: true, placeholder: 'CC-BY-4.0' },
-  { name: 'source', label: 'Source', placeholder: 'URL ou organisme d’origine' },
+  { name: 'preprocessing', label: 'Prétraitements', multiline: true, placeholder: 'Normalisation, suppression des doublons…' },
 ]
+
+const EMPTY_DATASET: Record<DatasetField, string> = {
+  name: '',
+  source: '',
+  collectionMethod: '',
+  size: '',
+  license: '',
+  preprocessing: '',
+}
 
 function NewDatasetForm({
   api,
@@ -171,7 +183,7 @@ function NewDatasetForm({
   dataHash: Bytes32Hex
   onGenerated: (dataset: DatasetChoice) => void
 }) {
-  const [values, setValues] = useState<Record<DatasetField, string>>({ name: '', description: '', license: '', source: '' })
+  const [values, setValues] = useState<Record<DatasetField, string>>(EMPTY_DATASET)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
 

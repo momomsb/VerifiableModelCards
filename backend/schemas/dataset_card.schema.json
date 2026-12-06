@@ -53,7 +53,7 @@
     "data_sha256": {
       "type": "string",
       "description": "Empreinte SHA-256 du fichier de données, calculée localement (BF3). Doit correspondre à dataHash on-chain.",
-      "pattern": "^[a-f0-9]{64}$"
+      "pattern": "^0x[a-f0-9]{64}$"
     }
   }
 }

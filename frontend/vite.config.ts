@@ -10,5 +10,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // Les parcours complets (ex. publication en 4 étapes) dépassent 5 s quand toute la suite tourne.
+    testTimeout: 20_000,
   },
 })

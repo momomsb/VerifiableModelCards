@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   getApi,
   getRegistry,
-  verifyModelFile,
+  verifyFile,
   type VerificationResult,
   type VerificationStep,
 } from '../services/index.ts'
@@ -15,7 +15,7 @@ export type VerificationState =
 
 const IDLE: VerificationState = { status: 'idle' }
 
-/** Vérifie un fichier de poids (lecture seule, sans MetaMask) et expose l'avancement. */
+/** Vérifie un fichier de poids ou de données (lecture seule, sans MetaMask) et expose l'avancement. */
 export function useVerification() {
   const [state, setState] = useState<VerificationState>(IDLE)
   /** Numéro de la vérification en cours : les résultats d'une vérification annulée sont ignorés. */
@@ -33,7 +33,7 @@ export function useVerification() {
     const isCurrent = () => run === runRef.current
     setState({ status: 'running', fileName: file.name, step: { step: 'hashing', progress: 0 } })
     try {
-      const result = await verifyModelFile(file, {
+      const result = await verifyFile(file, {
         registry: getRegistry(),
         api: getApi(),
         onStep: (step) => {

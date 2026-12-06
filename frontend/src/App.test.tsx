@@ -18,7 +18,7 @@ describe('App : accueil', () => {
     renderAt('/')
     expect(heading()).toHaveTextContent('VerifiableModelCards')
     expect(screen.getByRole('link', { name: 'Publier un modèle' })).toHaveAttribute('href', '/publish')
-    expect(screen.getByRole('link', { name: 'Vérifier un modèle' })).toHaveAttribute('href', '/verify')
+    expect(screen.getByRole('link', { name: 'Vérifier un fichier' })).toHaveAttribute('href', '/verify')
   })
 
   it('mène à la page de publication', () => {
@@ -29,8 +29,8 @@ describe('App : accueil', () => {
 
   it('mène à la page de vérification', () => {
     renderAt('/')
-    fireEvent.click(screen.getByRole('link', { name: 'Vérifier un modèle' }))
-    expect(heading()).toHaveTextContent('Vérifier un modèle')
+    fireEvent.click(screen.getByRole('link', { name: 'Vérifier un fichier' }))
+    expect(heading()).toHaveTextContent('Vérifier un fichier')
   })
 })
 
@@ -55,7 +55,7 @@ describe('App : barre de navigation', () => {
 describe('App : routes', () => {
   it.each([
     ['/publish', 'Publier un modèle'],
-    ['/verify', 'Vérifier un modèle'],
+    ['/verify', 'Vérifier un fichier'],
     ['/models/3', 'Modèle n° 3'],
     ['/datasets/12', 'Dataset n° 12'],
     ['/inconnue', 'Page introuvable'],

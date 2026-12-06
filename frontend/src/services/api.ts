@@ -5,71 +5,93 @@ import type { Bytes32Hex } from '../lib/hash.ts'
  * Les pages ne dépendent que de `ApiService` ; l'implémentation (mock ou HTTP)
  * est choisie dans src/services/index.ts.
  *
- * Endpoints décrits dans CLAUDE.md (à confirmer avec l'équipe backend) :
- *   POST /cards/dataset/generate, POST /cards/model/generate, GET /models?search=...
- * Le contenu exact des cards est une proposition à valider avec le backend.
+ * Les cards suivent le schéma JSON du backend (backend/schemas/*.schema.json), qui fait
+ * référence. Endpoints : POST /cards/{dataset|model}/generate, GET /models?search=...
  */
 
+/** Champs saisis pour une dataset card (camelCase côté formulaire). */
 export interface DatasetCardInput {
   name: string
-  description: string
-  license: string
   /** Provenance des données (URL, organisme...). */
-  source?: string
+  source: string
+  collectionMethod: string
+  /** Volumétrie, ex. « 150 lignes, 4 colonnes ». */
+  size: string
+  license: string
+  preprocessing?: string
   /** SHA-256 du fichier de données, calculé dans le navigateur. */
   dataHash: Bytes32Hex
 }
 
+/** Métrique d'évaluation du modèle. */
+export interface Metric {
+  name: string
+  value: number
+  testSet?: string
+}
+
+/** Champs saisis pour une model card (camelCase côté formulaire). */
 export interface ModelCardInput {
   name: string
   version: string
-  description: string
-  license: string
-  intendedUse?: string
-  limitations?: string
+  intendedUse: string
+  outOfScopeUse?: string
+  /** Famille du modèle, ex. RandomForestClassifier. */
+  modelType: string
+  /** Framework, ex. scikit-learn. */
+  framework: string
+  /** Nom du fichier de poids, ex. model.pkl. */
+  weightsFile: string
   /** SHA-256 du fichier de poids, calculé dans le navigateur. */
   weightsHash: Bytes32Hex
   /** ID du dataset dans le registre, s'il est déjà enregistré. */
   datasetId?: bigint
-  /** SHA-256 du dataset d'entraînement, s'il est connu. */
-  datasetHash?: Bytes32Hex
+  /** SHA-256 du dataset d'entraînement. */
+  datasetHash: Bytes32Hex
+  metrics: Metric[]
+  limitations?: string
+  license: string
+  /** ID du modèle parent (nouvelle version d'un modèle), s'il y en a un. */
+  parentId?: bigint
 }
 
 /*
- * Cards telles qu'elles sont publiées (JSON, clés en snake_case comme côté FastAPI).
- * Les champs optionnels absents valent null.
+ * Cards telles qu'elles sont publiées : JSON en snake_case, clés dans l'ordre du schéma.
+ * Les champs optionnels vides sont absents (pas de null).
  */
 
 export interface DatasetCard {
-  kind: 'dataset'
   schema_version: string
-  /** Date ISO 8601 de génération par le backend. */
-  generated_at: string
   name: string
-  description: string
+  source: string
+  collection_method: string
+  size: string
   license: string
-  source: string | null
+  preprocessing?: string
   data_sha256: Bytes32Hex
 }
 
 export interface ModelCard {
-  kind: 'model'
   schema_version: string
-  /** Date ISO 8601 de génération par le backend. */
-  generated_at: string
   name: string
   version: string
-  description: string
+  intended_use: string
+  out_of_scope_use?: string
+  model: {
+    type: string
+    framework: string
+    weights_file: string
+    weights_sha256: Bytes32Hex
+  }
+  training_data: {
+    /** Absent si le dataset est enregistré en même temps que le modèle : le lien fiable est alors le datasetId on-chain. */
+    dataset_id?: number
+    dataset_sha256: Bytes32Hex
+  }
+  metrics: { name: string; value: number; test_set?: string }[]
+  limitations?: string
   license: string
-  intended_use: string | null
-  limitations: string | null
-  weights_sha256: Bytes32Hex
-  /**
-   * ID du dataset dans le registre. null si le dataset est enregistré en même temps que
-   * le modèle (son ID n'existe pas encore) : le lien fiable est alors le datasetId on-chain.
-   */
-  dataset_id: number | null
-  dataset_sha256: Bytes32Hex | null
+  parent_id?: number
 }
 
 export interface GeneratedCard<T> {

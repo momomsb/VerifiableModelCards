@@ -1,7 +1,7 @@
 # Référence API — `ModelRegistry`
 
-Contrat déployé sur **Sepolia** :  
-Bloc de déploiement : 
+Réseau : **Sepolia** (chainId 11155111). Adresse et bloc de déploiement : voir
+[deployments.md](deployments.md). ABI de référence : [abi/ModelRegistry.json](abi/ModelRegistry.json).
 
 Les identifiants de dataset et de modèle commencent à `1`. La valeur `0` signifie donc « absent / inconnu ».
 

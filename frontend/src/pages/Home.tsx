@@ -30,7 +30,7 @@ export function Home() {
           to="/verify"
           className="rounded-md border border-slate-300 bg-white px-5 py-2.5 font-medium text-slate-800 shadow-sm hover:bg-slate-50"
         >
-          Vérifier un modèle
+          Vérifier un fichier
         </Link>
       </div>
     </section>
