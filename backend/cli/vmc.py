@@ -144,4 +144,7 @@ def show(model_id: int) -> None:
 
 
 if __name__ == "__main__":
+    # Sortie redirigée sous Windows (cp1252) : remplacer « ✔ » au lieu de planter.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors="replace")
     cli()
