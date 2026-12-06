@@ -1,7 +1,16 @@
 {
   "name": "verifiable-model-cards-frontend",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/momomsb/VerifiableModelCards.git",
+    "directory": "frontend"
+  },
+  "engines": {
+    "node": "^22.13.0 || >=24.0.0"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

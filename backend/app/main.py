@@ -49,7 +49,7 @@ from app.validation import CardCheckResult, CardType, CardValidationError, gener
 app = FastAPI(
     title="VerifiableModelCards — Backend",
     description="Génération et validation des cards, lecture du registre on-chain et index de recherche.",
-    version="1.1.0",
+    version="1.0.0",
 )
 
 app.add_middleware(
