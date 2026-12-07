@@ -19,6 +19,6 @@ describe('parseMetrics', () => {
   it('indique la ligne mal formée', () => {
     const result = parseMetrics('accuracy = 0.95\nprécision : élevée')
     expect(result.ok).toBe(false)
-    expect(!result.ok && result.error).toMatch(/^Ligne 2 :/)
+    expect(!result.ok && result.error.fr).toMatch(/^Ligne 2 :/)
   })
 })

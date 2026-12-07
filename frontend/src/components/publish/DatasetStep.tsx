@@ -4,11 +4,11 @@ import { useFileLookup } from '../../hooks/useFileLookup.ts'
 import type { DatasetChoice } from '../../hooks/usePublishWizard.ts'
 import { formatDate, shortenAddress } from '../../lib/format.ts'
 import { isBytes32Hex, sha256Text, type Bytes32Hex } from '../../lib/hash.ts'
+import { errorText, sameText, text, useI18n, type Localized } from '../../lib/i18n.ts'
 import {
   NO_ID,
-  RegistryError,
   cardFileName,
-  errorMessage,
+  inconsistentRegistry,
   type ApiService,
   type DatasetRecord,
   type RegistryService,
@@ -41,7 +41,7 @@ async function findDataset(registry: RegistryService, dataHash: Bytes32Hex): Pro
   const id = await registry.datasetIdByHash(dataHash)
   if (id === NO_ID) return null
   const record = await registry.getDataset(id)
-  if (!record) throw new RegistryError('RPC_ERROR', `Le registre indique le dataset n° ${id} mais ne renvoie pas ses détails.`)
+  if (!record) throw inconsistentRegistry('dataset', id)
   return record
 }
 
@@ -54,6 +54,7 @@ function DatasetPicker({
   api: ApiService
   onChosen: (dataset: DatasetChoice) => void
 }) {
+  const { t } = useI18n()
   const lookup = useFileLookup((hash) => findDataset(registry, hash))
   const busy = lookup.state.status === 'hashing' || lookup.state.status === 'lookup'
 
@@ -67,14 +68,19 @@ function DatasetPicker({
   return (
     <div className="space-y-6">
       <p className="max-w-3xl text-lg text-muted">
-        Déposez le fichier de données d'entraînement (CSV, archive…). S'il est déjà enregistré, il sera réutilisé ;
-        sinon vous remplirez sa dataset card.
+        {t(
+          "Déposez le fichier de données d'entraînement (CSV, archive…). S'il est déjà enregistré, il sera réutilisé ; sinon vous remplirez sa dataset card.",
+          'Drop the training data file (CSV, archive…). If it is already registered, it will be reused; otherwise you will fill in its dataset card.',
+        )}
       </p>
       <FileDropzone
         onFile={(file) => void onFile(file)}
         disabled={busy}
-        title="Déposez le fichier du dataset ici"
-        hint="ou cliquez pour le choisir. Le fichier reste sur votre ordinateur : seule son empreinte SHA-256 est calculée."
+        title={t('Déposez le fichier du dataset ici', 'Drop the dataset file here')}
+        hint={t(
+          'ou cliquez pour le choisir. Le fichier reste sur votre ordinateur : seule son empreinte SHA-256 est calculée.',
+          'or click to choose it. The file stays on your computer: only its SHA-256 fingerprint is computed.',
+        )}
       />
       <FileLookupStatus state={lookup.state} />
 
@@ -102,25 +108,39 @@ function ExistingByHash({
   disabled: boolean
   onFound: (record: DatasetRecord) => void
 }) {
+  const { t } = useI18n()
   const [value, setValue] = useState('')
   const [searching, setSearching] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const [message, setMessage] = useState<Localized | null>(null)
 
   async function search(event: FormEvent) {
     event.preventDefault()
     const hash = value.trim().toLowerCase()
     if (!isBytes32Hex(hash)) {
-      setMessage('Hash invalide : "0x" suivi de 64 caractères hexadécimaux.')
+      setMessage(
+        text(
+          'Hash invalide : "0x" suivi de 64 caractères hexadécimaux.',
+          'Invalid hash: expected "0x" followed by 64 hexadecimal characters.',
+        ),
+      )
       return
     }
     setSearching(true)
     setMessage(null)
     try {
       const record = await findDataset(registry, hash)
-      if (record) onFound(record)
-      else setMessage("Aucun dataset enregistré avec ce hash. Déposez le fichier pour l'enregistrer.")
+      if (record) {
+        onFound(record)
+      } else {
+        setMessage(
+          text(
+            "Aucun dataset enregistré avec ce hash. Déposez le fichier pour l'enregistrer.",
+            'No dataset is registered with this hash. Drop the file to register it.',
+          ),
+        )
+      }
     } catch (error) {
-      setMessage(errorMessage(error))
+      setMessage(errorText(error))
     } finally {
       setSearching(false)
     }
@@ -129,7 +149,10 @@ function ExistingByHash({
   return (
     <form onSubmit={search} className={`space-y-3 p-5 ${panelClass}`}>
       <label htmlFor="dataset-hash" className="block font-semibold text-ink">
-        Ou réutilisez un dataset déjà enregistré à partir de son hash
+        {t(
+          'Ou réutilisez un dataset déjà enregistré à partir de son hash',
+          'Or reuse a registered dataset by entering its hash',
+        )}
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
@@ -141,12 +164,12 @@ function ExistingByHash({
           className={`font-mono ${inputClass}`}
         />
         <button type="submit" disabled={disabled || searching} className={secondaryButton}>
-          {searching ? 'Recherche…' : 'Rechercher'}
+          {searching ? t('Recherche…', 'Searching…') : t('Rechercher', 'Search')}
         </button>
       </div>
       {message && (
         <Alert tone="bad" role="alert">
-          {message}
+          {t(message)}
         </Alert>
       )}
     </form>
@@ -158,19 +181,44 @@ type DatasetField = 'name' | 'source' | 'collectionMethod' | 'size' | 'license' 
 /** Champs de la dataset card (backend/schemas/dataset_card.schema.json). */
 const DATASET_GROUPS: FieldGroup<DatasetField>[] = [
   {
-    title: 'Identité',
+    title: text('Identité', 'Identity'),
     fields: [
-      { name: 'name', label: 'Nom du dataset', required: true, placeholder: 'iris-dataset (sans espace)' },
-      { name: 'license', label: 'Licence', required: true, placeholder: 'CC-BY-4.0' },
+      {
+        name: 'name',
+        label: text('Nom du dataset', 'Dataset name'),
+        required: true,
+        placeholder: text('iris-dataset (sans espace)', 'iris-dataset (no spaces)'),
+      },
+      { name: 'license', label: text('Licence', 'License'), required: true, placeholder: sameText('CC-BY-4.0') },
     ],
   },
   {
-    title: 'Origine et contenu',
+    title: text('Origine et contenu', 'Origin and content'),
     fields: [
-      { name: 'source', label: 'Source', required: true, placeholder: 'URL ou organisme d’origine' },
-      { name: 'size', label: 'Taille', required: true, placeholder: '150 lignes, 5 colonnes' },
-      { name: 'collectionMethod', label: 'Méthode de collecte', required: true, multiline: true },
-      { name: 'preprocessing', label: 'Prétraitements', multiline: true, placeholder: 'Normalisation, suppression des doublons…' },
+      {
+        name: 'source',
+        label: sameText('Source'),
+        required: true,
+        placeholder: text('URL ou organisme d’origine', 'URL or organization of origin'),
+      },
+      {
+        name: 'size',
+        label: text('Taille', 'Size'),
+        required: true,
+        placeholder: text('150 lignes, 5 colonnes', '150 rows, 5 columns'),
+      },
+      {
+        name: 'collectionMethod',
+        label: text('Méthode de collecte', 'Collection method'),
+        required: true,
+        multiline: true,
+      },
+      {
+        name: 'preprocessing',
+        label: text('Prétraitements', 'Preprocessing'),
+        multiline: true,
+        placeholder: text('Normalisation, suppression des doublons…', 'Normalization, duplicate removal…'),
+      },
     ],
   },
 ]
@@ -195,6 +243,7 @@ function NewDatasetForm({
   dataHash: Bytes32Hex
   onGenerated: (dataset: DatasetChoice) => void
 }) {
+  const { t } = useI18n()
   const [values, setValues] = useState<Record<DatasetField, string>>(EMPTY_DATASET)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -215,9 +264,12 @@ function NewDatasetForm({
   return (
     <section className={`space-y-6 p-6 ${panelClass}`}>
       <div>
-        <h3 className={sectionTitle}>Nouveau dataset</h3>
+        <h3 className={sectionTitle}>{t('Nouveau dataset', 'New dataset')}</h3>
         <p className="mt-1 text-muted">
-          {fileName} n'est pas encore enregistré. Décrivez-le pour générer sa dataset card.
+          {t(
+            `${fileName} n'est pas encore enregistré. Décrivez-le pour générer sa dataset card.`,
+            `${fileName} is not registered yet. Describe it to generate its dataset card.`,
+          )}
         </p>
       </div>
       <CardForm
@@ -226,7 +278,7 @@ function NewDatasetForm({
         onChange={(name, value) => setValues((v) => ({ ...v, [name]: value }))}
         onSubmit={() => void generate()}
         submitting={submitting}
-        submitLabel="Générer la dataset card"
+        submitLabel={t('Générer la dataset card', 'Generate the dataset card')}
         error={error}
       >
         <DetailList>
@@ -240,26 +292,35 @@ function NewDatasetForm({
 }
 
 function DatasetSummary({ dataset, onEdit }: { dataset: DatasetChoice; onEdit: () => void }) {
+  const { lang, t } = useI18n()
+  const editLabel = t('Changer de dataset', 'Change dataset')
   if (dataset.kind === 'existing') {
     const { record } = dataset
     return (
-      <StepSummary title={`Dataset déjà enregistré : n° ${record.id}`} editLabel="Changer de dataset" onEdit={onEdit}>
+      <StepSummary
+        title={t(`Dataset déjà enregistré : n° ${record.id}`, `Dataset already registered: #${record.id}`)}
+        editLabel={editLabel}
+        onEdit={onEdit}
+      >
         <DetailList>
-          <Row label="Nom">
+          <Row label={t('Nom', 'Name')}>
             <Link to={`/datasets/${record.id}`} className={linkClass}>
               {record.name}
             </Link>
           </Row>
-          <Row label="Créateur">
+          <Row label={t('Créateur', 'Creator')}>
             {shortenAddress(record.creator)}
           </Row>
-          <Row label="Enregistré le">{formatDate(record.registeredAt)}</Row>
+          <Row label={t('Enregistré le', 'Registered on')}>{formatDate(record.registeredAt, lang)}</Row>
           <Row label="data_sha256">
             <HashDisplay value={record.dataHash} />
           </Row>
         </DetailList>
         <p className="text-muted">
-          Ce dataset sera lié au modèle sans nouvelle transaction : sa card existante est conservée.
+          {t(
+            'Ce dataset sera lié au modèle sans nouvelle transaction : sa card existante est conservée.',
+            'This dataset will be linked to the model without a new transaction: its existing card is kept.',
+          )}
         </p>
       </StepSummary>
     )
@@ -267,9 +328,13 @@ function DatasetSummary({ dataset, onEdit }: { dataset: DatasetChoice; onEdit: (
 
   const { card } = dataset.draft
   return (
-    <StepSummary title={`Nouveau dataset : ${card.name}`} editLabel="Changer de dataset" onEdit={onEdit}>
+    <StepSummary
+      title={t(`Nouveau dataset : ${card.name}`, `New dataset: ${card.name}`)}
+      editLabel={editLabel}
+      onEdit={onEdit}
+    >
       <DetailList>
-        <Row label="Fichier">{dataset.fileName}</Row>
+        <Row label={t('Fichier', 'File')}>{dataset.fileName}</Row>
         <Row label="data_sha256">
           <HashDisplay value={dataset.dataHash} />
         </Row>

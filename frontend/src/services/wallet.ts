@@ -1,3 +1,4 @@
+import { errorText, text, type Localized } from '../lib/i18n.ts'
 import { SEPOLIA_ADD_CHAIN_PARAMS, SEPOLIA_CHAIN_ID_HEX } from '../lib/network.ts'
 import type { Address } from './registry.ts'
 
@@ -50,8 +51,8 @@ export interface WalletState {
   chainId: number | null
   /** Une demande wallet_switchEthereumChain est en cours. */
   switchingNetwork: boolean
-  /** Dernière erreur, en français, prête à afficher. */
-  error: string | null
+  /** Dernière erreur, prête à afficher. */
+  error: Localized | null
 }
 
 export interface WalletStore {
@@ -80,17 +81,20 @@ function errorCode(error: unknown): number | undefined {
 }
 
 /** Message utilisateur pour une erreur renvoyée par le portefeuille. */
-export function describeWalletError(error: unknown): string {
+export function describeWalletError(error: unknown): Localized {
   switch (errorCode(error)) {
     case WALLET_ERROR_CODES.USER_REJECTED:
-      return 'Demande refusée dans MetaMask.'
+      return text('Demande refusée dans MetaMask.', 'Request rejected in MetaMask.')
     case WALLET_ERROR_CODES.REQUEST_PENDING:
-      return 'Une demande attend déjà votre réponse : ouvrez MetaMask.'
+      return text(
+        'Une demande attend déjà votre réponse : ouvrez MetaMask.',
+        'A request is already waiting for your answer: open MetaMask.',
+      )
     case WALLET_ERROR_CODES.UNRECOGNIZED_CHAIN:
-      return "Le réseau Sepolia n'est pas configuré dans MetaMask."
+      return text("Le réseau Sepolia n'est pas configuré dans MetaMask.", 'The Sepolia network is not set up in MetaMask.')
   }
-  const message = error instanceof Error ? error.message : String(error)
-  return `Erreur MetaMask : ${message}`
+  const message = errorText(error)
+  return text(`Erreur MetaMask : ${message.fr}`, `MetaMask error: ${message.en}`)
 }
 
 /** "0xaa36a7" -> 11155111 ; null si la valeur est invalide. */

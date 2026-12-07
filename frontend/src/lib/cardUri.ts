@@ -1,3 +1,5 @@
+import { text, type Localized } from './i18n.ts'
+
 /*
  * Adresses (cardURI) des cards publiées par l'utilisateur : GitHub, Hugging Face, IPFS.
  * L'URI normalisée est celle enregistrée sur la blockchain : elle doit renvoyer le texte
@@ -9,12 +11,17 @@ export const IPFS_GATEWAY = (import.meta.env.VITE_IPFS_GATEWAY || 'https://ipfs.
 
 export type CardUriCheck =
   | { valid: true; uri: string; /** true si l'adresse collée a été convertie en lien brut. */ converted: boolean }
-  | { valid: false; message: string }
+  | { valid: false; message: Localized }
 
 const IPFS_URI = /^ipfs:\/\/[A-Za-z0-9]+(\/\S*)?$/
 const MOCK_URI = /^mock:\/\/\S+$/
 
-function invalid(message: string): CardUriCheck {
+const BAD_SCHEME = text(
+  'Adresse invalide : elle doit commencer par https:// ou ipfs://.',
+  'Invalid address: it must start with https:// or ipfs://.',
+)
+
+function invalid(message: Localized): CardUriCheck {
   return { valid: false, message }
 }
 
@@ -26,19 +33,24 @@ function invalid(message: string): CardUriCheck {
  */
 export function normalizeCardUri(input: string): CardUriCheck {
   const raw = input.trim()
-  if (raw === '') return invalid("Collez l'adresse de la card publiée.")
+  if (raw === '') return invalid(text("Collez l'adresse de la card publiée.", 'Paste the address of the published card.'))
   if (IPFS_URI.test(raw) || MOCK_URI.test(raw)) return { valid: true, uri: raw, converted: false }
   if (/^http:\/\//i.test(raw)) {
-    return invalid("Utilisez une adresse https:// : le navigateur bloque les adresses http:// non sécurisées.")
+    return invalid(
+      text(
+        'Utilisez une adresse https:// : le navigateur bloque les adresses http:// non sécurisées.',
+        'Use an https:// address: browsers block insecure http:// addresses.',
+      ),
+    )
   }
 
   let url: URL
   try {
     url = new URL(raw)
   } catch {
-    return invalid('Adresse invalide : elle doit commencer par https:// ou ipfs://.')
+    return invalid(BAD_SCHEME)
   }
-  if (url.protocol !== 'https:') return invalid('Adresse invalide : elle doit commencer par https:// ou ipfs://.')
+  if (url.protocol !== 'https:') return invalid(BAD_SCHEME)
 
   const converted = toRawUrl(url)
   return converted === null ? { valid: true, uri: raw, converted: false } : { valid: true, uri: converted, converted: true }

@@ -1,5 +1,6 @@
 import { useWallet, type Wallet } from '../hooks/useWallet.ts'
 import { shortenAddress } from '../lib/format.ts'
+import { useI18n } from '../lib/i18n.ts'
 import { explorerAddressUrl } from '../lib/network.ts'
 import { Badge } from './Badge.tsx'
 import { smallPrimaryButton, smallSecondaryButton } from './styles.ts'
@@ -9,6 +10,7 @@ const METAMASK_DOWNLOAD_URL = 'https://metamask.io/download/'
 /** Connexion MetaMask, réseau et compte : barre de navigation et panneaux qui exigent une signature. */
 export function ConnectWallet() {
   const wallet = useWallet()
+  const { t } = useI18n()
 
   return (
     <div className="flex flex-col gap-1 sm:items-end">
@@ -17,7 +19,7 @@ export function ConnectWallet() {
       </div>
       {wallet.error && (
         <p role="alert" className="max-w-xs text-sm font-semibold text-bad sm:text-right">
-          {wallet.error}
+          {t(wallet.error)}
         </p>
       )}
     </div>
@@ -25,9 +27,10 @@ export function ConnectWallet() {
 }
 
 function WalletControls({ wallet }: { wallet: Wallet }) {
+  const { t } = useI18n()
   switch (wallet.status) {
     case 'checking':
-      return <span className="text-sm text-muted">Portefeuille…</span>
+      return <span className="text-sm text-muted">{t('Portefeuille…', 'Wallet…')}</span>
 
     case 'unavailable':
       return (
@@ -35,10 +38,13 @@ function WalletControls({ wallet }: { wallet: Wallet }) {
           href={METAMASK_DOWNLOAD_URL}
           target="_blank"
           rel="noreferrer"
-          title="MetaMask est nécessaire pour publier. La vérification fonctionne sans."
+          title={t(
+            'MetaMask est nécessaire pour publier. La vérification fonctionne sans.',
+            'MetaMask is required to publish. Verification works without it.',
+          )}
           className={smallSecondaryButton}
         >
-          Installer MetaMask
+          {t('Installer MetaMask', 'Install MetaMask')}
         </a>
       )
 
@@ -51,7 +57,7 @@ function WalletControls({ wallet }: { wallet: Wallet }) {
           disabled={wallet.status === 'connecting'}
           className={smallPrimaryButton}
         >
-          {wallet.status === 'connecting' ? 'Connexion…' : 'Connecter MetaMask'}
+          {wallet.status === 'connecting' ? t('Connexion…', 'Connecting…') : t('Connecter MetaMask', 'Connect MetaMask')}
         </button>
       )
 
@@ -62,14 +68,14 @@ function WalletControls({ wallet }: { wallet: Wallet }) {
             <Badge tone="ok">Sepolia</Badge>
           ) : (
             <>
-              <Badge tone="warn">Mauvais réseau</Badge>
+              <Badge tone="warn">{t('Mauvais réseau', 'Wrong network')}</Badge>
               <button
                 type="button"
                 onClick={() => void wallet.switchToSepolia()}
                 disabled={wallet.switchingNetwork}
                 className={smallPrimaryButton}
               >
-                {wallet.switchingNetwork ? 'Changement…' : 'Passer sur Sepolia'}
+                {wallet.switchingNetwork ? t('Changement…', 'Switching…') : t('Passer sur Sepolia', 'Switch to Sepolia')}
               </button>
             </>
           )}

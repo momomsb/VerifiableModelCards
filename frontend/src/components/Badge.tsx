@@ -1,5 +1,6 @@
 import { CircleCheck, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useI18n } from '../lib/i18n.ts'
 
 const TONES = {
   ok: { Icon: CircleCheck, colors: 'border-ok bg-ok-soft text-ok' },
@@ -19,5 +20,10 @@ export function Badge({ tone, children }: { tone: keyof typeof TONES; children: 
 
 /** Statut d'un modèle dans le registre. */
 export function ModelStatusBadge({ deprecated }: { deprecated: boolean }) {
-  return deprecated ? <Badge tone="warn">Déprécié</Badge> : <Badge tone="ok">Actif</Badge>
+  const { t } = useI18n()
+  return deprecated ? (
+    <Badge tone="warn">{t('Déprécié', 'Deprecated')}</Badge>
+  ) : (
+    <Badge tone="ok">{t('Actif', 'Active')}</Badge>
+  )
 }

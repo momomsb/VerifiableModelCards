@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Bytes32Hex } from '../lib/hash.ts'
+import { sameText } from '../lib/i18n.ts'
 import type { DatasetCard, ModelCard } from '../services/index.ts'
 import { MOCK_SEED } from '../services/mockSeed.ts'
 import {
@@ -90,7 +91,7 @@ describe('wizardReducer', () => {
     const state = wizardReducer(ready(), {
       type: 'txUpdate',
       tx: 'dataset',
-      state: { status: 'failed', message: 'refusé', txHash: null },
+      state: { status: 'failed', message: sameText('refusé'), txHash: null },
     })
     expect(isLocked(state)).toBe(false)
     expect(wizardReducer(state, { type: 'goTo', step: 3 }).step).toBe(3)

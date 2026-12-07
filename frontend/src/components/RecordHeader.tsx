@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useI18n } from '../lib/i18n.ts'
 import { Alert } from './Alert.tsx'
 import { PageHeader } from './PageHeader.tsx'
 import { FactList } from './RecordDetails.tsx'
@@ -18,6 +19,7 @@ interface RecordHeaderProps {
 
 /** En-tête d'une fiche modèle ou dataset : nom, informations principales, sceau et avertissements. */
 export function RecordHeader({ title, subtitle, hash, warnings, children }: RecordHeaderProps) {
+  const { t } = useI18n()
   return (
     <div className="space-y-4">
       <div className={`flex items-center justify-between gap-8 border-t-6 border-t-brand p-6 sm:p-10 ${panelClass}`}>
@@ -32,8 +34,8 @@ export function RecordHeader({ title, subtitle, hash, warnings, children }: Reco
       {warnings.length > 0 && (
         <div role="alert" className="space-y-4">
           {warnings.map((warning) => (
-            <Alert key={warning.title} tone="warn" title={warning.title}>
-              {warning.text}
+            <Alert key={warning.title.fr} tone="warn" title={t(warning.title)}>
+              {t(warning.text)}
             </Alert>
           ))}
         </div>

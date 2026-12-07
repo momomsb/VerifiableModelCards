@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { errorText, type Localized } from '../lib/i18n.ts'
 
 export type AsyncState<T> =
   | { status: 'loading' }
   | { status: 'done'; data: T }
-  | { status: 'error'; message: string }
+  | { status: 'error'; message: Localized }
 
 /**
  * Exécute `load` au montage et à chaque changement de `key`, puis à chaque appel de `reload`.
@@ -23,7 +24,7 @@ export function useAsync<T>(load: () => Promise<T>, key: string): { state: Async
         if (current) setState({ status: 'done', data })
       },
       (error: unknown) => {
-        if (current) setState({ status: 'error', message: error instanceof Error ? error.message : String(error) })
+        if (current) setState({ status: 'error', message: errorText(error) })
       },
     )
     return () => {

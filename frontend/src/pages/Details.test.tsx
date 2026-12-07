@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { sameText } from '../lib/i18n.ts'
 import { createMockApi, type MockApi } from '../services/mockApi.ts'
 import { createMockRegistry, type MockRegistry } from '../services/mockRegistry.ts'
 import { DEMO_AUDITOR, DEMO_CREATOR, MOCK_SEED } from '../services/mockSeed.ts'
@@ -76,7 +77,7 @@ describe('fiche modèle', () => {
   it("affiche l'erreur du registre et permet de réessayer", async () => {
     const getModel = vi
       .spyOn(services.registry, 'getModel')
-      .mockRejectedValueOnce(new RegistryError('RPC_ERROR', 'Nœud RPC injoignable.'))
+      .mockRejectedValueOnce(new RegistryError('RPC_ERROR', sameText('Nœud RPC injoignable.')))
     renderAt('/models/2')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Nœud RPC injoignable.')

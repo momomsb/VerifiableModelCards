@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { isRegistering, registrationRequest, type WizardState } from '../../hooks/usePublishWizard.ts'
 import { useWallet } from '../../hooks/useWallet.ts'
+import { text, useI18n } from '../../lib/i18n.ts'
 import { explorerTxUrl } from '../../lib/network.ts'
 import { registerPublication, type RegistryService, type TxKind, type TxState } from '../../services/index.ts'
 import { DetailList, ExternalAnchor, Row } from '../RecordDetails.tsx'
@@ -20,6 +21,7 @@ interface RegistrationStepProps {
 /** Étape 4 : registerDataset (si nouveau) puis registerModel, signés dans MetaMask. */
 export function RegistrationStep({ registry, state, onTxUpdate, onReset }: RegistrationStepProps) {
   const wallet = useWallet()
+  const { t } = useI18n()
   const sendingRef = useRef(false)
   const request = registrationRequest(state)
   const { dataset, model, published, tx } = state
@@ -55,19 +57,22 @@ export function RegistrationStep({ registry, state, onTxUpdate, onReset }: Regis
   return (
     <div className="space-y-6">
       <section className={`space-y-4 p-6 ${panelClass}`}>
-        <h3 className={sectionTitle}>Récapitulatif</h3>
+        <h3 className={sectionTitle}>{t('Récapitulatif', 'Summary')}</h3>
         <DetailList>
           <Row label="Dataset">
             {dataset.kind === 'existing'
-              ? `n° ${dataset.record.id} · ${dataset.record.name} (déjà enregistré)`
-              : `${dataset.draft.card.name} (nouveau)`}
+              ? t(
+                  `n° ${dataset.record.id} · ${dataset.record.name} (déjà enregistré)`,
+                  `#${dataset.record.id} · ${dataset.record.name} (already registered)`,
+                )
+              : t(`${dataset.draft.card.name} (nouveau)`, `${dataset.draft.card.name} (new)`)}
           </Row>
           {dataset.kind === 'new' && published.dataset && (
             <Row label="Dataset card">
               {published.dataset.uri}
             </Row>
           )}
-          <Row label="Modèle">
+          <Row label={t('Modèle', 'Model')}>
             {model.draft.card.name} {model.draft.card.version}
           </Row>
           <Row label="Model card">
@@ -76,16 +81,29 @@ export function RegistrationStep({ registry, state, onTxUpdate, onReset }: Regis
         </DetailList>
         <p>
           {dataset.kind === 'new'
-            ? 'Deux transactions à signer dans MetaMask : le dataset, puis le modèle lié à son ID.'
-            : 'Une transaction à signer dans MetaMask : le modèle, lié au dataset existant.'}
+            ? t(
+                'Deux transactions à signer dans MetaMask : le dataset, puis le modèle lié à son ID.',
+                'Two transactions to sign in MetaMask: the dataset, then the model linked to its ID.',
+              )
+            : t(
+                'Une transaction à signer dans MetaMask : le modèle, lié au dataset existant.',
+                'One transaction to sign in MetaMask: the model, linked to the existing dataset.',
+              )}
         </p>
       </section>
 
-      {!walletReady && <WalletRequired wallet={wallet} action="pour signer les transactions" />}
+      {!walletReady && (
+        <WalletRequired wallet={wallet} action={text('pour signer les transactions', 'to sign the transactions')} />
+      )}
 
       <div className="space-y-3">
-        {dataset.kind === 'new' && <TxStatus label="1. Enregistrement du dataset" state={tx.dataset} />}
-        <TxStatus label={dataset.kind === 'new' ? '2. Enregistrement du modèle' : 'Enregistrement du modèle'} state={tx.model} />
+        {dataset.kind === 'new' && (
+          <TxStatus label={t('1. Enregistrement du dataset', '1. Dataset registration')} state={tx.dataset} />
+        )}
+        <TxStatus
+          label={`${dataset.kind === 'new' ? '2. ' : ''}${t('Enregistrement du modèle', 'Model registration')}`}
+          state={tx.model}
+        />
       </div>
 
       <button
@@ -94,7 +112,11 @@ export function RegistrationStep({ registry, state, onTxUpdate, onReset }: Regis
         disabled={!walletReady || running || !request}
         className={primaryButton}
       >
-        {running ? 'Enregistrement en cours…' : failed ? 'Réessayer' : 'Enregistrer sur Sepolia'}
+        {running
+          ? t('Enregistrement en cours…', 'Registering…')
+          : failed
+            ? t('Réessayer', 'Try again')
+            : t('Enregistrer sur Sepolia', 'Register on Sepolia')}
       </button>
     </div>
   )
@@ -113,41 +135,45 @@ function Success({
   modelTx: string
   onReset: () => void
 }) {
+  const { t } = useI18n()
+  const txLabel = t('transaction sur Etherscan', 'transaction on Etherscan')
   return (
     <section className={`overflow-hidden ${panelClass}`}>
       <div className="flex items-center gap-4 bg-ok p-6 text-white">
         <CircleCheck className="size-10 shrink-0" />
-        <h3 className="font-display text-2xl font-bold sm:text-3xl">Modèle enregistré sur Sepolia</h3>
+        <h3 className="font-display text-2xl font-bold sm:text-3xl">
+          {t('Modèle enregistré sur Sepolia', 'Model registered on Sepolia')}
+        </h3>
       </div>
       <div className="space-y-6 p-6">
         <DetailList>
           <Row label="Dataset">
             <Link to={`/datasets/${datasetId}`} className={linkClass}>
-              Dataset n° {datasetId.toString()}
+              {t(`Dataset n° ${datasetId}`, `Dataset #${datasetId}`)}
             </Link>
             {datasetTx ? (
               <>
                 {' · '}
-                <ExternalAnchor href={explorerTxUrl(datasetTx)}>transaction sur Etherscan</ExternalAnchor>
+                <ExternalAnchor href={explorerTxUrl(datasetTx)}>{txLabel}</ExternalAnchor>
               </>
             ) : (
-              ' (déjà enregistré)'
+              t(' (déjà enregistré)', ' (already registered)')
             )}
           </Row>
-          <Row label="Modèle">
+          <Row label={t('Modèle', 'Model')}>
             <Link to={`/models/${modelId}`} className={linkClass}>
-              Modèle n° {modelId.toString()}
+              {t(`Modèle n° ${modelId}`, `Model #${modelId}`)}
             </Link>
             {' · '}
-            <ExternalAnchor href={explorerTxUrl(modelTx)}>transaction sur Etherscan</ExternalAnchor>
+            <ExternalAnchor href={explorerTxUrl(modelTx)}>{txLabel}</ExternalAnchor>
           </Row>
         </DetailList>
         <div className="flex flex-wrap gap-3">
           <Link to="/verify" className={primaryButton}>
-            Vérifier ce modèle
+            {t('Vérifier ce modèle', 'Verify this model')}
           </Link>
           <button type="button" onClick={onReset} className={secondaryButton}>
-            Publier un autre modèle
+            {t('Publier un autre modèle', 'Publish another model')}
           </button>
         </div>
       </div>

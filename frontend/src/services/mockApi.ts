@@ -1,4 +1,5 @@
 import { isBytes32Hex } from '../lib/hash.ts'
+import { text } from '../lib/i18n.ts'
 import {
   ApiError,
   type ApiService,
@@ -7,6 +8,7 @@ import {
   type ModelCard,
   type ValidationIssue,
 } from './api.ts'
+import { backendText } from './backendText.ts'
 import { CARD_MESSAGES, datasetCardFields, formField, modelCardFields, type CardKind } from './cardFields.ts'
 import { fetchCardOverHttp } from './cardFetch.ts'
 import type { MockRegistry } from './mockRegistry.ts'
@@ -62,8 +64,11 @@ function checker() {
 /** Lève une erreur 422 comme le backend, avec les champs traduits vers ceux du formulaire. */
 function throwIfInvalid(kind: CardKind, issues: { path: string; message: string }[]): void {
   if (issues.length === 0) return
-  const mapped: ValidationIssue[] = issues.map((i) => ({ field: formField(kind, i.path), message: i.message }))
-  throw new ApiError('VALIDATION_ERROR', 'La card ne respecte pas le schéma attendu.', { status: 422, issues: mapped })
+  const mapped: ValidationIssue[] = issues.map((i) => ({ field: formField(kind, i.path), message: backendText(i.message) }))
+  throw new ApiError('VALIDATION_ERROR', backendText('La card ne respecte pas le schéma attendu.'), {
+    status: 422,
+    issues: mapped,
+  })
 }
 
 /** Texte JSON exact de la card : schema_version en tête, puis les champs dans l'ordre du schéma. */
@@ -149,7 +154,9 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
       await wait()
       const json = published.get(uri)
       if (json === undefined) {
-        throw new ApiError('NOT_FOUND', `Card introuvable à l'adresse ${uri}.`, { status: 404 })
+        throw new ApiError('NOT_FOUND', text(`Card introuvable à l'adresse ${uri}.`, `No card found at ${uri}.`), {
+          status: 404,
+        })
       }
       return json
     },

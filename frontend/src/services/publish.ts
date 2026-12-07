@@ -1,4 +1,5 @@
 import type { Bytes32Hex } from '../lib/hash.ts'
+import { errorText, type Localized } from '../lib/i18n.ts'
 import type { RegisterDatasetInput, RegisterModelInput, RegisterResult, RegistryService, TxHash, WriteOptions } from './registry.ts'
 
 /*
@@ -18,7 +19,7 @@ export type TxState =
   /** Minée : `id` est lu dans l'event du reçu. */
   | { status: 'confirmed'; txHash: TxHash; id: bigint }
   /** Refusée, rejetée par le contrat ou réseau en erreur. txHash si elle avait été envoyée. */
-  | { status: 'failed'; message: string; txHash: TxHash | null }
+  | { status: 'failed'; message: Localized; txHash: TxHash | null }
 
 export const TX_IDLE: TxState = { status: 'idle' }
 
@@ -78,14 +79,9 @@ async function runTx(
     onUpdate(tx, { status: 'confirmed', txHash, id })
     return id
   } catch (error) {
-    onUpdate(tx, { status: 'failed', message: errorMessage(error), txHash: submitted })
+    onUpdate(tx, { status: 'failed', message: errorText(error), txHash: submitted })
     return null
   }
-}
-
-/** Message lisible d'une erreur (RegistryError et ApiError ont déjà un message en français). */
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /** Nom du fichier de card proposé au téléchargement, ex. « iris-classifier-1.0.0.model-card.json ». */

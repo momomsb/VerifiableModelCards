@@ -1,4 +1,5 @@
 import { sha256File, sha256Text, type Bytes32Hex } from '../lib/hash.ts'
+import { errorText, text, type Localized } from '../lib/i18n.ts'
 import { ApiError, type ApiService } from './api.ts'
 import {
   NO_ID,
@@ -26,7 +27,7 @@ export type CardIntegrity =
   /** La card a été modifiée depuis sa publication. */
   | { status: 'mismatch'; actualHash: Bytes32Hex }
   /** Impossible de télécharger la card (404, réseau, CORS...). */
-  | { status: 'unavailable'; message: string }
+  | { status: 'unavailable'; message: Localized }
 
 export type VerificationResult =
   /** Le hash ne correspond ni à un modèle ni à un dataset enregistré. */
@@ -78,7 +79,7 @@ export async function verifyFile(file: File, deps: VerifyDeps): Promise<Verifica
   if (modelId !== NO_ID) {
     onStep?.({ step: 'details' })
     const model = await registry.getModel(modelId)
-    if (!model) throw inconsistent('modèle', modelId)
+    if (!model) throw inconsistentRegistry('model', modelId)
     const [dataset, card] = await Promise.all([
       model.datasetId === NO_ID ? null : registry.getDataset(model.datasetId),
       checkCardIntegrity(api, model.cardURI, model.cardHash),
@@ -89,7 +90,7 @@ export async function verifyFile(file: File, deps: VerifyDeps): Promise<Verifica
   if (datasetId !== NO_ID) {
     onStep?.({ step: 'details' })
     const dataset = await registry.getDataset(datasetId)
-    if (!dataset) throw inconsistent('dataset', datasetId)
+    if (!dataset) throw inconsistentRegistry('dataset', datasetId)
     const card = await checkCardIntegrity(api, dataset.cardURI, dataset.cardHash)
     return { verified: true, kind: 'dataset', fileName: file.name, fileHash, dataset, card }
   }
@@ -97,8 +98,16 @@ export async function verifyFile(file: File, deps: VerifyDeps): Promise<Verifica
   return { verified: false, fileName: file.name, fileHash }
 }
 
-function inconsistent(kind: string, id: bigint): RegistryError {
-  return new RegistryError('RPC_ERROR', `Le registre indique le ${kind} n° ${id} mais ne renvoie pas ses détails.`)
+/** Le registre connaît le hash mais pas la fiche correspondante : réponse incohérente du nœud RPC. */
+export function inconsistentRegistry(kind: 'model' | 'dataset', id: bigint): RegistryError {
+  const kindFr = kind === 'model' ? 'modèle' : 'dataset'
+  return new RegistryError(
+    'RPC_ERROR',
+    text(
+      `Le registre indique le ${kindFr} n° ${id} mais ne renvoie pas ses détails.`,
+      `The registry points to ${kind} #${id} but does not return its details.`,
+    ),
+  )
 }
 
 /** Télécharge la card et compare son hash à celui enregistré sur la blockchain. */
@@ -117,14 +126,17 @@ export async function checkCardIntegrity(
   return actualHash === expectedHash ? { status: 'valid' } : { status: 'mismatch', actualHash }
 }
 
-function describeCardError(error: unknown): string {
+function describeCardError(error: unknown): Localized {
   if (error instanceof ApiError) {
     switch (error.code) {
       case 'NOT_FOUND':
-        return 'la card est introuvable à son adresse (404).'
+        return text('la card est introuvable à son adresse (404).', 'the card was not found at its address (404).')
       case 'NETWORK_ERROR':
-        return "le serveur de la card est injoignable ou bloque l'accès (CORS)."
+        return text(
+          "le serveur de la card est injoignable ou bloque l'accès (CORS).",
+          'the card server is unreachable or blocks access (CORS).',
+        )
     }
   }
-  return error instanceof Error ? error.message : String(error)
+  return errorText(error)
 }

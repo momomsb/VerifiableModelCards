@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { sha256Text } from '../lib/hash.ts'
+import { sameText } from '../lib/i18n.ts'
 import { ApiError, type ApiService } from './api.ts'
 import { createMockApi } from './mockApi.ts'
 import { createMockRegistry } from './mockRegistry.ts'
@@ -84,7 +85,7 @@ describe('verifyFile', () => {
     })
     expect(result).toMatchObject({
       verified: true,
-      card: { status: 'unavailable', message: expect.stringContaining('404') },
+      card: { status: 'unavailable', message: { fr: expect.stringContaining('404') } },
     })
   })
 
@@ -92,10 +93,10 @@ describe('verifyFile', () => {
     const { registry, api } = setup()
     const blocked: ApiService = {
       ...api,
-      fetchCard: () => Promise.reject(new ApiError('NETWORK_ERROR', 'Failed to fetch')),
+      fetchCard: () => Promise.reject(new ApiError('NETWORK_ERROR', sameText('Failed to fetch'))),
     }
     const result = await verifyFile(file(DEMO_CONTENTS.irisV1Weights), { registry, api: blocked })
-    expect(result).toMatchObject({ card: { status: 'unavailable', message: expect.stringContaining('CORS') } })
+    expect(result).toMatchObject({ card: { status: 'unavailable', message: { fr: expect.stringContaining('CORS') } } })
   })
 
   it('compare le hash du texte exact de la card', async () => {

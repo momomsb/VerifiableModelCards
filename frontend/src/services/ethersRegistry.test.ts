@@ -2,6 +2,7 @@
 // (ethers lit les réponses RPC en Buffer Node, que jsdom ne reconnaît pas comme Uint8Array.)
 import { JsonRpcProvider, makeError } from 'ethers'
 import { describe, expect, it } from 'vitest'
+import { sameText } from '../lib/i18n.ts'
 import { createEthersRegistry, toRegistryError } from './ethersRegistry.ts'
 import { RegistryError } from './registry.ts'
 
@@ -38,7 +39,7 @@ describe('toRegistryError', () => {
   })
 
   it('laisse passer une RegistryError telle quelle', () => {
-    const original = new RegistryError('WRONG_NETWORK', 'Mauvais réseau')
+    const original = new RegistryError('WRONG_NETWORK', sameText('Mauvais réseau'))
     expect(toRegistryError(original)).toBe(original)
   })
 })

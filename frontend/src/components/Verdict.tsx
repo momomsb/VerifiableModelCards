@@ -1,5 +1,6 @@
 import { Check, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useI18n } from '../lib/i18n.ts'
 import { Seal } from './Seal.tsx'
 import type { Warning } from './warnings.ts'
 
@@ -14,6 +15,7 @@ interface VerdictProps {
 
 /** Verdict en très grand : vert « Vérifié » ou rouge « Non vérifié », plus les avertissements. */
 export function Verdict({ verified, fileHash, warnings = [], children }: VerdictProps) {
+  const { t } = useI18n()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const Icon = verified ? Check : X
 
@@ -30,8 +32,8 @@ export function Verdict({ verified, fileHash, warnings = [], children }: Verdict
       >
         <div className="min-w-0">
           <h2 ref={titleRef} tabIndex={-1} className="font-display text-5xl font-bold outline-none sm:text-6xl lg:text-8xl">
-            {verified ? 'Vérifié' : 'Non vérifié'}
-            {warnings.length > 0 && <span className="sr-only">, avec avertissement</span>}
+            {verified ? t('Vérifié', 'Verified') : t('Non vérifié', 'Not verified')}
+            {warnings.length > 0 && <span className="sr-only">{t(', avec avertissement', ', with a warning')}</span>}
           </h2>
           <div className="mt-4 max-w-2xl text-lg sm:text-xl">{children}</div>
         </div>
@@ -43,11 +45,11 @@ export function Verdict({ verified, fileHash, warnings = [], children }: Verdict
       {warnings.length > 0 && (
         <div role="alert" className="space-y-6 bg-warn-strong p-6 text-ink sm:px-10">
           {warnings.map(({ title, text }) => (
-            <div key={title} className="flex gap-4">
+            <div key={title.fr} className="flex gap-4">
               <TriangleAlert className="size-8 shrink-0 sm:size-10" />
               <div className="min-w-0 wrap-anywhere">
-                <p className="font-display text-2xl font-bold sm:text-3xl">{title}</p>
-                <p className="mt-1 text-lg">{text}</p>
+                <p className="font-display text-2xl font-bold sm:text-3xl">{t(title)}</p>
+                <p className="mt-1 text-lg">{t(text)}</p>
               </div>
             </div>
           ))}

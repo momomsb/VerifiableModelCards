@@ -1,8 +1,9 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useWallet } from '../hooks/useWallet.ts'
 import { shortenAddress } from '../lib/format.ts'
+import { errorText, text, useI18n, type Localized } from '../lib/i18n.ts'
 import { explorerTxUrl } from '../lib/network.ts'
-import { errorMessage, isCreator, type ModelRecord, type RegistryService, type TxHash } from '../services/index.ts'
+import { isCreator, type ModelRecord, type RegistryService, type TxHash } from '../services/index.ts'
 import { Alert } from './Alert.tsx'
 import { ConnectWallet } from './ConnectWallet.tsx'
 import { ExternalAnchor } from './RecordDetails.tsx'
@@ -16,7 +17,7 @@ type DeprecateState =
   | { status: 'signing' }
   /** Envoyée, en attente du minage. */
   | { status: 'pending'; txHash: TxHash }
-  | { status: 'failed'; message: string; txHash: TxHash | null }
+  | { status: 'failed'; message: Localized; txHash: TxHash | null }
 
 interface DeprecatePanelProps {
   registry: RegistryService
@@ -33,6 +34,7 @@ interface DeprecatePanelProps {
  */
 export function DeprecatePanel({ registry, model, onDeprecated }: DeprecatePanelProps) {
   const wallet = useWallet()
+  const { t } = useI18n()
   if (model.deprecated || wallet.status === 'unavailable' || wallet.status === 'checking') return null
 
   if (wallet.status !== 'connected') {
@@ -40,7 +42,10 @@ export function DeprecatePanel({ registry, model, onDeprecated }: DeprecatePanel
       <Box>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-muted">
-            Vous êtes le créateur de ce modèle ? Connectez MetaMask pour pouvoir le déprécier.
+            {t(
+              'Vous êtes le créateur de ce modèle ? Connectez MetaMask pour pouvoir le déprécier.',
+              'Are you the creator of this model? Connect MetaMask to be able to deprecate it.',
+            )}
           </p>
           <ConnectWallet />
         </div>
@@ -49,24 +54,29 @@ export function DeprecatePanel({ registry, model, onDeprecated }: DeprecatePanel
   }
 
   if (!isCreator(wallet.account, model.creator)) {
+    const creator = shortenAddress(model.creator)
+    const account = shortenAddress(wallet.account!)
     return (
       <Box>
         <p className="text-muted">
-          Seul le créateur de ce modèle ({shortenAddress(model.creator)}) peut le déprécier. Le compte connecté (
-          {shortenAddress(wallet.account!)}) n’est pas autorisé.
+          {t(
+            `Seul le créateur de ce modèle (${creator}) peut le déprécier. Le compte connecté (${account}) n’est pas autorisé.`,
+            `Only the creator of this model (${creator}) can deprecate it. The connected account (${account}) is not allowed to.`,
+          )}
         </p>
       </Box>
     )
   }
 
   if (!wallet.isSepolia) {
-    return <WalletRequired wallet={wallet} action="pour déprécier ce modèle" />
+    return <WalletRequired wallet={wallet} action={text('pour déprécier ce modèle', 'to deprecate this model')} />
   }
 
   return <DeprecateForm registry={registry} model={model} onDeprecated={onDeprecated} />
 }
 
 function DeprecateForm({ registry, model, onDeprecated }: DeprecatePanelProps) {
+  const { t } = useI18n()
   const [reason, setReason] = useState('')
   const [state, setState] = useState<DeprecateState>({ status: 'idle' })
   const sendingRef = useRef(false)
@@ -88,7 +98,7 @@ function DeprecateForm({ registry, model, onDeprecated }: DeprecatePanelProps) {
       })
       onDeprecated()
     } catch (error) {
-      setState({ status: 'failed', message: errorMessage(error), txHash: submitted })
+      setState({ status: 'failed', message: errorText(error), txHash: submitted })
     } finally {
       sendingRef.current = false
     }
@@ -97,14 +107,17 @@ function DeprecateForm({ registry, model, onDeprecated }: DeprecatePanelProps) {
   return (
     <Box>
       <form onSubmit={(e) => void submit(e)} className="space-y-4">
-        <h2 className={sectionTitle}>Déprécier ce modèle</h2>
+        <h2 className={sectionTitle}>{t('Déprécier ce modèle', 'Deprecate this model')}</h2>
         <p className="text-muted">
-          Vous êtes le créateur de ce modèle. Le déprécier ne le supprime pas : il reste vérifiable, mais toute
-          vérification affichera un avertissement avec le motif ci-dessous. <strong>Cette action est définitive.</strong>
+          {t(
+            'Vous êtes le créateur de ce modèle. Le déprécier ne le supprime pas : il reste vérifiable, mais toute vérification affichera un avertissement avec le motif ci-dessous.',
+            'You are the creator of this model. Deprecating it does not delete it: it can still be verified, but every verification will show a warning with the reason below.',
+          )}{' '}
+          <strong>{t('Cette action est définitive.', 'This action is permanent.')}</strong>
         </p>
         <div>
           <label htmlFor={fieldId} className="mb-1 block font-semibold text-ink">
-            Motif de la dépréciation *
+            {t('Motif de la dépréciation', 'Reason for deprecation')} *
           </label>
           <textarea
             id={fieldId}
@@ -112,7 +125,7 @@ function DeprecateForm({ registry, model, onDeprecated }: DeprecatePanelProps) {
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             disabled={busy}
-            placeholder="Ex. : biais détecté, remplacé par la version 2.0.0"
+            placeholder={t('Ex. : biais détecté, remplacé par la version 2.0.0', 'E.g. bias found, replaced by version 2.0.0')}
             className={inputClass}
           />
         </div>
@@ -122,7 +135,7 @@ function DeprecateForm({ registry, model, onDeprecated }: DeprecatePanelProps) {
           disabled={busy || reason.trim() === ''}
           className={primaryButton}
         >
-          {busy ? 'Dépréciation en cours…' : 'Déprécier ce modèle'}
+          {busy ? t('Dépréciation en cours…', 'Deprecating…') : t('Déprécier ce modèle', 'Deprecate this model')}
         </button>
       </form>
     </Box>
@@ -130,16 +143,17 @@ function DeprecateForm({ registry, model, onDeprecated }: DeprecatePanelProps) {
 }
 
 function Status({ state }: { state: DeprecateState }) {
+  const { t } = useI18n()
   if (state.status === 'idle') return null
   const txHash = state.status === 'signing' ? null : state.txHash
   const txLink = txHash && (
     <p>
-      <ExternalAnchor href={explorerTxUrl(txHash)}>Voir la transaction</ExternalAnchor>
+      <ExternalAnchor href={explorerTxUrl(txHash)}>{t('Voir la transaction', 'View the transaction')}</ExternalAnchor>
     </p>
   )
   if (state.status === 'failed') {
     return (
-      <Alert tone="bad" role="alert" title={state.message}>
+      <Alert tone="bad" role="alert" title={t(state.message)}>
         {txLink}
       </Alert>
     )

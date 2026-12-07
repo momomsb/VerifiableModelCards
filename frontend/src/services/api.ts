@@ -1,4 +1,5 @@
 import type { Bytes32Hex } from '../lib/hash.ts'
+import { LocalizedError, type Localized } from '../lib/i18n.ts'
 
 /*
  * Backend FastAPI : types et interface du service.
@@ -139,10 +140,10 @@ export type ApiErrorCode =
 export interface ValidationIssue {
   /** Nom du champ concerné, tel que dans DatasetCardInput / ModelCardInput. */
   field: string
-  message: string
+  message: Localized
 }
 
-export class ApiError extends Error {
+export class ApiError extends LocalizedError {
   readonly code: ApiErrorCode
   /** Statut HTTP, si une réponse a été reçue. */
   readonly status?: number
@@ -150,7 +151,7 @@ export class ApiError extends Error {
 
   constructor(
     code: ApiErrorCode,
-    message: string,
+    message: Localized,
     options: { status?: number; issues?: ValidationIssue[]; cause?: unknown } = {},
   ) {
     super(message, { cause: options.cause })

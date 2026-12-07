@@ -1,5 +1,8 @@
+import { useI18n } from '../lib/i18n.ts'
+
 /** Barre de progression ; `value` entre 0 et 1. */
 export function ProgressBar({ value, label }: { value: number; label: string }) {
+  const { t } = useI18n()
   const percent = Math.round(Math.min(Math.max(value, 0), 1) * 100)
   return (
     <div className="space-y-2">
@@ -7,7 +10,7 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
         <span className="min-w-0 wrap-anywhere">{label}</span>
         {/* Masqué aux lecteurs d'écran : ils lisent déjà la valeur de la barre. */}
         <span aria-hidden="true" className="shrink-0 tabular-nums">
-          {percent} %
+          {t(`${percent} %`, `${percent}%`)}
         </span>
       </div>
       <div

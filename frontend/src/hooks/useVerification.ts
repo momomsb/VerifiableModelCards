@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { errorText, type Localized } from '../lib/i18n.ts'
 import {
   getApi,
   getRegistry,
@@ -11,7 +12,7 @@ export type VerificationState =
   | { status: 'idle' }
   | { status: 'running'; fileName: string; step: VerificationStep }
   | { status: 'done'; result: VerificationResult }
-  | { status: 'error'; fileName: string; message: string }
+  | { status: 'error'; fileName: string; message: Localized }
 
 const IDLE: VerificationState = { status: 'idle' }
 
@@ -42,9 +43,7 @@ export function useVerification() {
       })
       if (isCurrent()) setState({ status: 'done', result })
     } catch (error) {
-      if (!isCurrent()) return
-      const message = error instanceof Error ? error.message : String(error)
-      setState({ status: 'error', fileName: file.name, message })
+      if (isCurrent()) setState({ status: 'error', fileName: file.name, message: errorText(error) })
     }
   }, [])
 

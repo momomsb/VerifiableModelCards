@@ -4,6 +4,7 @@ import {
   CONTRACT_REVERT,
   NO_ID,
   RegistryError,
+  WRITE_REFUSED,
   ZERO_HASH,
   assertBytes32,
   assertId,
@@ -128,15 +129,15 @@ export function createMockRegistry(options: MockRegistryOptions = {}): MockRegis
     await wait()
     const from = sender
     if (from === null) {
-      throw new RegistryError('NO_WALLET', 'Aucun compte connecté : connectez MetaMask.')
+      throw new RegistryError('NO_WALLET', WRITE_REFUSED.noAccount)
     }
     if (chainId !== SEPOLIA_CHAIN_ID) {
-      throw new RegistryError('WRONG_NETWORK', 'Mauvais réseau : passez sur Sepolia pour publier.')
+      throw new RegistryError('WRONG_NETWORK', WRITE_REFUSED.wrongNetwork)
     }
     check(from)
     if (rejectNext) {
       rejectNext = false
-      throw new RegistryError('ACTION_REJECTED', 'Transaction refusée dans MetaMask.')
+      throw new RegistryError('ACTION_REJECTED', WRITE_REFUSED.rejected)
     }
     const txHash = randomTxHash()
     writeOptions.onSubmitted?.(txHash)

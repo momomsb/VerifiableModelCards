@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { sha256File, type Bytes32Hex } from '../lib/hash.ts'
-import { errorMessage } from '../services/index.ts'
+import { errorText, type Localized } from '../lib/i18n.ts'
 
 export type FileLookupState<T> =
   | { status: 'idle' }
   | { status: 'hashing'; fileName: string; progress: number }
   | { status: 'lookup'; fileName: string }
   | { status: 'done'; fileName: string; hash: Bytes32Hex; result: T }
-  | { status: 'error'; fileName: string; message: string }
+  | { status: 'error'; fileName: string; message: Localized }
 
 export type FileLookupDone<T> = Extract<FileLookupState<T>, { status: 'done' }>
 
@@ -47,7 +47,7 @@ export function useFileLookup<T>(lookup: (hash: Bytes32Hex) => Promise<T>) {
       setState(done)
       return done
     } catch (error) {
-      if (isCurrent()) setState({ status: 'error', fileName, message: errorMessage(error) })
+      if (isCurrent()) setState({ status: 'error', fileName, message: errorText(error) })
       return null
     }
   }

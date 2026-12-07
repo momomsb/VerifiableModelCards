@@ -1,4 +1,5 @@
 import { JsonRpcProvider } from 'ethers'
+import { LocalizedError, text } from '../lib/i18n.ts'
 import { REGISTRY_ADDRESS, REGISTRY_DEPLOY_BLOCK, RPC_URL, SEPOLIA_CHAIN_ID } from '../lib/network.ts'
 import type { ApiService } from './api.ts'
 import { createEthersRegistry } from './ethersRegistry.ts'
@@ -54,7 +55,12 @@ export function syncMockWallet(account: Address | null, chainId: number | null):
 }
 
 function missingConfig(variable: string): Error {
-  return new Error(`${variable} n'est pas défini dans frontend/.env (voir .env.example), ou passez VITE_USE_MOCKS=true.`)
+  return new LocalizedError(
+    text(
+      `${variable} n'est pas défini dans frontend/.env (voir .env.example), ou passez VITE_USE_MOCKS=true.`,
+      `${variable} is not set in frontend/.env (see .env.example), or set VITE_USE_MOCKS=true.`,
+    ),
+  )
 }
 
 /** Registre mock partagé (le même pour getRegistry et la recherche de getApi). */

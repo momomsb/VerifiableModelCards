@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useFileLookup } from '../../hooks/useFileLookup.ts'
 import type { DatasetChoice, ModelDraft } from '../../hooks/usePublishWizard.ts'
 import { sha256Text, type Bytes32Hex } from '../../lib/hash.ts'
+import { sameText, text, useI18n } from '../../lib/i18n.ts'
 import { METRICS_EXAMPLE, parseMetrics } from '../../lib/metrics.ts'
 import {
   ApiError,
@@ -32,12 +33,17 @@ interface ModelStepProps {
 
 /** Étape 2 : hash des poids et model card pré-remplie avec les hash et le dataset. */
 export function ModelStep({ registry, api, dataset, model, onChange }: ModelStepProps) {
+  const { t } = useI18n()
   if (model) {
     const { card } = model.draft
     return (
-      <StepSummary title={`Modèle : ${card.name} ${card.version}`} editLabel="Modifier le modèle" onEdit={() => onChange(null)}>
+      <StepSummary
+        title={t(`Modèle : ${card.name} ${card.version}`, `Model: ${card.name} ${card.version}`)}
+        editLabel={t('Modifier le modèle', 'Edit the model')}
+        onEdit={() => onChange(null)}
+      >
         <DetailList>
-          <Row label="Fichier">{model.fileName}</Row>
+          <Row label={t('Fichier', 'File')}>{model.fileName}</Row>
           <Row label="weights_sha256">
             <HashDisplay value={model.weightsHash} />
           </Row>
@@ -60,26 +66,42 @@ function ModelPicker({
   dataset: DatasetChoice
   onReady: (model: ModelDraft) => void
 }) {
+  const { t } = useI18n()
   const lookup = useFileLookup((hash) => registry.verifyModel(hash))
   const { state } = lookup
   const busy = state.status === 'hashing' || state.status === 'lookup'
 
   return (
     <div className="space-y-6">
-      <p className="max-w-3xl text-lg text-muted">Déposez le fichier de poids du modèle (.pkl, .pt, .onnx, .safetensors…).</p>
+      <p className="max-w-3xl text-lg text-muted">
+        {t(
+          'Déposez le fichier de poids du modèle (.pkl, .pt, .onnx, .safetensors…).',
+          'Drop the weights file of the model (.pkl, .pt, .onnx, .safetensors…).',
+        )}
+      </p>
       <FileDropzone
         onFile={(file) => void lookup.run(file)}
         disabled={busy}
-        title="Déposez le fichier de poids ici"
-        hint="ou cliquez pour le choisir. Le fichier reste sur votre ordinateur : seule son empreinte SHA-256 est calculée."
+        title={t('Déposez le fichier de poids ici', 'Drop the weights file here')}
+        hint={t(
+          'ou cliquez pour le choisir. Le fichier reste sur votre ordinateur : seule son empreinte SHA-256 est calculée.',
+          'or click to choose it. The file stays on your computer: only its SHA-256 fingerprint is computed.',
+        )}
       />
       <FileLookupStatus state={state} />
 
       {state.status === 'done' && state.result !== NO_ID && (
-        <Alert tone="warn" role="alert" title={`Ce fichier de poids est déjà enregistré (modèle n° ${state.result}).`}>
-          Un même fichier ne peut être publié qu'une fois.{' '}
+        <Alert
+          tone="warn"
+          role="alert"
+          title={t(
+            `Ce fichier de poids est déjà enregistré (modèle n° ${state.result}).`,
+            `This weights file is already registered (model #${state.result}).`,
+          )}
+        >
+          {t("Un même fichier ne peut être publié qu'une fois.", 'The same file can only be published once.')}{' '}
           <Link to={`/models/${state.result}`} className={linkClass}>
-            Voir la fiche du modèle
+            {t('Voir la fiche du modèle', 'View the model page')}
           </Link>
         </Alert>
       )}
@@ -106,28 +128,44 @@ type ModelField =
 /** Champs de la model card (backend/schemas/model_card.schema.json). */
 const MODEL_GROUPS: FieldGroup<ModelField>[] = [
   {
-    title: 'Identité',
+    title: text('Identité', 'Identity'),
     fields: [
-      { name: 'name', label: 'Nom du modèle', required: true, placeholder: 'iris-classifier (sans espace)' },
-      { name: 'version', label: 'Version', required: true, placeholder: '1.0.0' },
-      { name: 'license', label: 'Licence', required: true, placeholder: 'MIT' },
+      {
+        name: 'name',
+        label: text('Nom du modèle', 'Model name'),
+        required: true,
+        placeholder: text('iris-classifier (sans espace)', 'iris-classifier (no spaces)'),
+      },
+      { name: 'version', label: sameText('Version'), required: true, placeholder: sameText('1.0.0') },
+      { name: 'license', label: text('Licence', 'License'), required: true, placeholder: sameText('MIT') },
     ],
   },
   {
-    title: 'Technique',
+    title: text('Technique', 'Technical details'),
     fields: [
-      { name: 'modelType', label: 'Type de modèle', required: true, placeholder: 'RandomForestClassifier' },
-      { name: 'framework', label: 'Framework', required: true, placeholder: 'scikit-learn' },
-      { name: 'weightsFile', label: 'Fichier de poids', required: true },
-      { name: 'metrics', label: 'Métriques (une par ligne)', required: true, multiline: true, placeholder: METRICS_EXAMPLE },
+      {
+        name: 'modelType',
+        label: text('Type de modèle', 'Model type'),
+        required: true,
+        placeholder: sameText('RandomForestClassifier'),
+      },
+      { name: 'framework', label: sameText('Framework'), required: true, placeholder: sameText('scikit-learn') },
+      { name: 'weightsFile', label: text('Fichier de poids', 'Weights file'), required: true },
+      {
+        name: 'metrics',
+        label: text('Métriques (une par ligne)', 'Metrics (one per line)'),
+        required: true,
+        multiline: true,
+        placeholder: sameText(METRICS_EXAMPLE),
+      },
     ],
   },
   {
-    title: 'Usage et limites',
+    title: text('Usage et limites', 'Use and limitations'),
     fields: [
-      { name: 'intendedUse', label: 'Usage prévu', required: true, multiline: true },
-      { name: 'outOfScopeUse', label: 'Usages déconseillés', multiline: true },
-      { name: 'limitations', label: 'Limites connues', multiline: true },
+      { name: 'intendedUse', label: text('Usage prévu', 'Intended use'), required: true, multiline: true },
+      { name: 'outOfScopeUse', label: text('Usages déconseillés', 'Out-of-scope uses'), multiline: true },
+      { name: 'limitations', label: text('Limites connues', 'Known limitations'), multiline: true },
     ],
   },
 ]
@@ -145,6 +183,7 @@ function ModelForm({
   weightsHash: Bytes32Hex
   onGenerated: (model: ModelDraft) => void
 }) {
+  const { t } = useI18n()
   const [values, setValues] = useState<Record<ModelField, string>>({
     name: '',
     version: '',
@@ -187,7 +226,12 @@ function ModelForm({
     <section className={`space-y-6 p-6 ${panelClass}`}>
       <div>
         <h3 className={sectionTitle}>Model card</h3>
-        <p className="mt-1 text-muted">{fileName} n'est pas encore enregistré. Décrivez le modèle.</p>
+        <p className="mt-1 text-muted">
+          {t(
+            `${fileName} n'est pas encore enregistré. Décrivez le modèle.`,
+            `${fileName} is not registered yet. Describe the model.`,
+          )}
+        </p>
       </div>
       <CardForm
         groups={MODEL_GROUPS}
@@ -195,7 +239,7 @@ function ModelForm({
         onChange={(name, value) => setValues((v) => ({ ...v, [name]: value }))}
         onSubmit={() => void generate()}
         submitting={submitting}
-        submitLabel="Générer la model card"
+        submitLabel={t('Générer la model card', 'Generate the model card')}
         error={error}
       >
         <DetailList>
@@ -204,10 +248,13 @@ function ModelForm({
           </Row>
           <Row label="dataset_id">
             {datasetId !== undefined ? (
-              `n° ${datasetId}`
+              t(`n° ${datasetId}`, `#${datasetId}`)
             ) : (
               <span className="text-muted">
-                absent de la card : le dataset sera enregistré juste avant le modèle et lié on-chain par son ID.
+                {t(
+                  'absent de la card : le dataset sera enregistré juste avant le modèle et lié on-chain par son ID.',
+                  'not in the card: the dataset will be registered just before the model and linked on-chain by its ID.',
+                )}
               </span>
             )}
           </Row>

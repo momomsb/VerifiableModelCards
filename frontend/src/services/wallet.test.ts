@@ -81,7 +81,7 @@ describe('createWalletStore : connexion', () => {
     await store.connect()
     expect(store.getSnapshot()).toMatchObject({
       status: 'disconnected',
-      error: 'Demande refusée dans MetaMask.',
+      error: { fr: 'Demande refusée dans MetaMask.' },
     })
   })
 
@@ -90,7 +90,7 @@ describe('createWalletStore : connexion', () => {
     const store = await start(fake)
     fake.failNext('eth_requestAccounts', providerError(-32002))
     await store.connect()
-    expect(store.getSnapshot().error).toMatch(/ouvrez MetaMask/)
+    expect(store.getSnapshot().error?.fr).toMatch(/ouvrez MetaMask/)
   })
 })
 
@@ -181,7 +181,7 @@ describe('createWalletStore : passage sur Sepolia', () => {
     expect(store.getSnapshot()).toMatchObject({
       chainId: 1,
       switchingNetwork: false,
-      error: 'Demande refusée dans MetaMask.',
+      error: { fr: 'Demande refusée dans MetaMask.' },
     })
     expect(fake.request).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'wallet_addEthereumChain' }))
   })
@@ -213,6 +213,6 @@ describe('utilitaires', () => {
   })
 
   it('describeWalletError garde le message des erreurs inconnues', () => {
-    expect(describeWalletError(new Error('boom'))).toBe('Erreur MetaMask : boom')
+    expect(describeWalletError(new Error('boom'))).toEqual({ fr: 'Erreur MetaMask : boom', en: 'MetaMask error: boom' })
   })
 })

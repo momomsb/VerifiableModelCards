@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import { STEP_LABELS, type WizardStep } from '../../hooks/usePublishWizard.ts'
+import { useI18n } from '../../lib/i18n.ts'
 
 const STEPS: WizardStep[] = [1, 2, 3, 4]
 
@@ -13,8 +14,9 @@ interface StepperProps {
 
 /** Fil d'étapes de l'assistant ; les étapes déjà accessibles sont cliquables. */
 export function Stepper({ current, reachable, onSelect, disabled }: StepperProps) {
+  const { t } = useI18n()
   return (
-    <nav aria-label="Étapes de la publication" className="mb-8">
+    <nav aria-label={t('Étapes de la publication', 'Publication steps')} className="mb-8">
       <ol className="grid grid-cols-4 gap-2 sm:gap-4">
         {STEPS.map((step) => {
           const active = step === current
@@ -44,7 +46,7 @@ export function Stepper({ current, reachable, onSelect, disabled }: StepperProps
                   {done ? <Check className="size-5" strokeWidth={3} /> : step}
                 </span>
                 {/* Sur téléphone, seul le titre de l'étape en cours est écrit, sous le fil. */}
-                <span className="sr-only sm:not-sr-only">{STEP_LABELS[step]}</span>
+                <span className="sr-only sm:not-sr-only">{t(STEP_LABELS[step])}</span>
               </button>
             </li>
           )

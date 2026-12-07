@@ -1,4 +1,5 @@
 import { cardFetchUrl } from '../lib/cardUri.ts'
+import { text } from '../lib/i18n.ts'
 import { ApiError } from './api.ts'
 
 /**
@@ -14,15 +15,23 @@ export async function fetchCardOverHttp(uri: string): Promise<string> {
     response = await fetch(url, { cache: 'no-store' })
   } catch (error) {
     // fetch échoue sans détail en cas de CORS, de DNS ou de coupure réseau.
-    throw new ApiError('NETWORK_ERROR', `Impossible de télécharger ${url} (réseau ou CORS).`, { cause: error })
+    throw new ApiError(
+      'NETWORK_ERROR',
+      text(`Impossible de télécharger ${url} (réseau ou CORS).`, `Could not download ${url} (network or CORS).`),
+      { cause: error },
+    )
   }
   if (response.status === 404) {
-    throw new ApiError('NOT_FOUND', `Card introuvable à l'adresse ${url}.`, { status: 404 })
+    throw new ApiError('NOT_FOUND', text(`Card introuvable à l'adresse ${url}.`, `No card found at ${url}.`), {
+      status: 404,
+    })
   }
   if (!response.ok) {
-    throw new ApiError('SERVER_ERROR', `Le serveur de la card a répondu ${response.status}.`, {
-      status: response.status,
-    })
+    throw new ApiError(
+      'SERVER_ERROR',
+      text(`Le serveur de la card a répondu ${response.status}.`, `The card server answered ${response.status}.`),
+      { status: response.status },
+    )
   }
   return response.text()
 }

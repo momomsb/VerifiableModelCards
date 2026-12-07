@@ -65,7 +65,7 @@ describe('registerPublication', () => {
     expect(first).toBeNull()
     expect(states.at(-1)).toEqual({
       status: 'failed',
-      message: 'Transaction refusée dans MetaMask.',
+      message: { fr: 'Transaction refusée dans MetaMask.', en: 'Transaction rejected in MetaMask.' },
       txHash: null,
     })
 
@@ -84,7 +84,13 @@ describe('registerPublication', () => {
     expect(ids).toBeNull()
     expect(states.at(-1)).toEqual([
       'dataset',
-      expect.objectContaining({ status: 'failed', message: expect.stringContaining('ce dataset est déjà enregistré') }),
+      expect.objectContaining({
+        status: 'failed',
+        message: {
+          fr: expect.stringContaining('ce dataset est déjà enregistré'),
+          en: expect.stringContaining('this dataset is already registered'),
+        },
+      }),
     ])
     expect(states.some(([tx]) => tx === 'model')).toBe(false)
   })
@@ -95,7 +101,7 @@ describe('registerPublication', () => {
     await expect(
       registerPublication(registry, { dataset: { kind: 'existing', id: 1n }, model }, (_, s) => states.push(s)),
     ).resolves.toBeNull()
-    expect(states.at(-1)).toMatchObject({ status: 'failed', message: expect.stringContaining('MetaMask') })
+    expect(states.at(-1)).toMatchObject({ status: 'failed', message: { fr: expect.stringContaining('MetaMask') } })
   })
 })
 

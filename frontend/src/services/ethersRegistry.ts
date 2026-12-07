@@ -11,10 +11,12 @@ import {
 } from 'ethers'
 import abi from '../contracts/ModelRegistry.json'
 import type { Bytes32Hex } from '../lib/hash.ts'
+import { errorText, sameText, text } from '../lib/i18n.ts'
 import { SEPOLIA_CHAIN_ID } from '../lib/network.ts'
 import type { ModelSummary } from './api.ts'
 import {
   RegistryError,
+  WRITE_REFUSED,
   assertBytes32,
   assertId,
   revertError,
@@ -58,32 +60,48 @@ export interface EthersRegistryOptions {
 const registryInterface = new Interface(abi)
 
 /**
- * Convertit une erreur ethers / MetaMask en RegistryError avec un message en français.
+ * Convertit une erreur ethers / MetaMask en RegistryError avec un message lisible.
  * Exportée pour les tests.
  */
 export function toRegistryError(error: unknown): RegistryError {
   if (error instanceof RegistryError) return error
   if (isError(error, 'ACTION_REJECTED')) {
-    return new RegistryError('ACTION_REJECTED', 'Transaction refusée dans MetaMask.', { cause: error })
+    return new RegistryError('ACTION_REJECTED', WRITE_REFUSED.rejected, { cause: error })
   }
   if (isError(error, 'CALL_EXCEPTION')) {
     // `reason` pour un require("...") ; `revert.name` pour une erreur personnalisée (AccessControl).
     const reason = error.reason ?? error.revert?.name
     if (reason) return revertError(reason, error)
-    return new RegistryError('CONTRACT_REVERT', 'Transaction rejetée par le contrat.', { cause: error })
+    return new RegistryError(
+      'CONTRACT_REVERT',
+      text('Transaction rejetée par le contrat.', 'Transaction rejected by the contract.'),
+      { cause: error },
+    )
   }
   if (isError(error, 'INSUFFICIENT_FUNDS')) {
-    return new RegistryError('RPC_ERROR', 'Solde insuffisant pour payer les frais (gas) en SepoliaETH.', {
-      cause: error,
-    })
+    return new RegistryError(
+      'RPC_ERROR',
+      text(
+        'Solde insuffisant pour payer les frais (gas) en SepoliaETH.',
+        'Not enough SepoliaETH to pay the transaction fee (gas).',
+      ),
+      { cause: error },
+    )
   }
   const code = (error as { code?: unknown } | null)?.code
   if (code === 4001) {
-    return new RegistryError('ACTION_REJECTED', 'Transaction refusée dans MetaMask.', { cause: error })
+    return new RegistryError('ACTION_REJECTED', WRITE_REFUSED.rejected, { cause: error })
   }
-  const message =
-    (error as { shortMessage?: string } | null)?.shortMessage ?? (error instanceof Error ? error.message : String(error))
-  return new RegistryError('RPC_ERROR', `Erreur de communication avec la blockchain : ${message}`, { cause: error })
+  const shortMessage = (error as { shortMessage?: string } | null)?.shortMessage
+  const detail = shortMessage === undefined ? errorText(error) : sameText(shortMessage)
+  return new RegistryError(
+    'RPC_ERROR',
+    text(
+      `Erreur de communication avec la blockchain : ${detail.fr}`,
+      `Could not communicate with the blockchain: ${detail.en}`,
+    ),
+    { cause: error },
+  )
 }
 
 /** true si l'erreur est le revert attendu d'un ID inexistant ("unknown model" / "unknown dataset"). */
@@ -126,7 +144,12 @@ export function createEthersRegistry(options: EthersRegistryOptions): RegistrySe
   /** Contrat connecté au compte MetaMask, après vérification du compte et du réseau. */
   async function writer(): Promise<Contract> {
     const wallet = getWallet()
-    if (!wallet) throw new RegistryError('NO_WALLET', "MetaMask n'est pas installé : impossible de signer.")
+    if (!wallet) {
+      throw new RegistryError(
+        'NO_WALLET',
+        text("MetaMask n'est pas installé : impossible de signer.", 'MetaMask is not installed: signing is not possible.'),
+      )
+    }
     let account: Address | null
     let chainId: number | null
     try {
@@ -135,9 +158,9 @@ export function createEthersRegistry(options: EthersRegistryOptions): RegistrySe
     } catch (error) {
       throw toRegistryError(error)
     }
-    if (!account) throw new RegistryError('NO_WALLET', 'Aucun compte connecté : connectez MetaMask.')
+    if (!account) throw new RegistryError('NO_WALLET', WRITE_REFUSED.noAccount)
     if (chainId !== SEPOLIA_CHAIN_ID) {
-      throw new RegistryError('WRONG_NETWORK', 'Mauvais réseau : passez sur Sepolia pour publier.')
+      throw new RegistryError('WRONG_NETWORK', WRITE_REFUSED.wrongNetwork)
     }
     const signer = await new BrowserProvider(wallet).getSigner(account)
     return reader.connect(signer) as Contract
@@ -157,7 +180,9 @@ export function createEthersRegistry(options: EthersRegistryOptions): RegistrySe
       const txHash = tx.hash as TxHash
       writeOptions.onSubmitted?.(txHash)
       const receipt = await tx.wait() // lève CALL_EXCEPTION si la transaction échoue au minage
-      if (!receipt) throw new RegistryError('RPC_ERROR', 'Reçu de transaction introuvable.')
+      if (!receipt) {
+        throw new RegistryError('RPC_ERROR', text('Reçu de transaction introuvable.', 'Transaction receipt not found.'))
+      }
       return { txHash, receipt }
     } catch (error) {
       throw toRegistryError(error)
@@ -171,7 +196,13 @@ export function createEthersRegistry(options: EthersRegistryOptions): RegistrySe
       const parsed = registryInterface.parseLog(log)
       if (parsed?.name === eventName) return parsed.args.id as bigint
     }
-    throw new RegistryError('RPC_ERROR', `Événement ${eventName} absent du reçu de transaction.`)
+    throw new RegistryError(
+      'RPC_ERROR',
+      text(
+        `Événement ${eventName} absent du reçu de transaction.`,
+        `Event ${eventName} is missing from the transaction receipt.`,
+      ),
+    )
   }
 
   return {

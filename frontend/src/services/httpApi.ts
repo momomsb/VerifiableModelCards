@@ -1,4 +1,5 @@
 import type { Bytes32Hex } from '../lib/hash.ts'
+import { text } from '../lib/i18n.ts'
 import {
   ApiError,
   type ApiService,
@@ -8,6 +9,7 @@ import {
   type ModelSummary,
   type ValidationIssue,
 } from './api.ts'
+import { backendText } from './backendText.ts'
 import { datasetCardFields, formField, modelCardFields, type CardKind } from './cardFields.ts'
 import { fetchCardOverHttp } from './cardFetch.ts'
 
@@ -44,16 +46,23 @@ export function createHttpApi(baseUrl: string): ApiService {
         headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
       })
     } catch (error) {
-      throw new ApiError('NETWORK_ERROR', `Backend injoignable (${base}). Est-il démarré ?`, { cause: error })
+      throw new ApiError(
+        'NETWORK_ERROR',
+        text(`Backend injoignable (${base}). Est-il démarré ?`, `Backend unreachable (${base}). Is it running?`),
+        { cause: error },
+      )
     }
     if (response.ok) return (await response.json()) as T
 
     const body = (await response.json().catch(() => ({}))) as ErrorDto
-    const detail = typeof body.detail === 'string' ? body.detail : `Le backend a répondu ${response.status}.`
+    const detail =
+      typeof body.detail === 'string'
+        ? backendText(body.detail)
+        : text(`Le backend a répondu ${response.status}.`, `The backend answered ${response.status}.`)
     if (response.status === 422) {
       const issues: ValidationIssue[] = (body.issues ?? []).map((i) => ({
         field: kind ? formField(kind, i.field) : i.field,
-        message: i.message,
+        message: backendText(i.message),
       }))
       throw new ApiError('VALIDATION_ERROR', detail, { status: 422, issues })
     }

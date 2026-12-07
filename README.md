@@ -20,7 +20,8 @@ registered it and when. Checking needs no wallet and no fee.
 - **Life cycle.** Creators can deprecate a model; authorised auditors can attest one.
 - **Command line tool** with exit codes suited to CI/CD pipelines.
 
-The web interface and the command line messages are in French.
+The web interface is available in French (default) and English. The command line messages are in
+French.
 
 ## Architecture
 

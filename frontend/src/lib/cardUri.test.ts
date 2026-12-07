@@ -39,7 +39,7 @@ describe('normalizeCardUri', () => {
   ])('refuse %j', (input, message) => {
     const result = normalizeCardUri(input)
     expect(result.valid).toBe(false)
-    if (!result.valid) expect(result.message).toMatch(message)
+    if (!result.valid) expect(result.message.fr).toMatch(message)
   })
 })
 

@@ -1,5 +1,6 @@
 import { useReducer } from 'react'
 import type { Bytes32Hex } from '../lib/hash.ts'
+import { text, type Localized } from '../lib/i18n.ts'
 import {
   TX_IDLE,
   type CardDraft,
@@ -20,11 +21,11 @@ import {
 
 export type WizardStep = 1 | 2 | 3 | 4
 
-export const STEP_LABELS: Record<WizardStep, string> = {
-  1: 'Dataset',
-  2: 'Modèle',
-  3: 'Publication',
-  4: 'Enregistrement',
+export const STEP_LABELS: Record<WizardStep, Localized> = {
+  1: text('Dataset', 'Dataset'),
+  2: text('Modèle', 'Model'),
+  3: text('Publication', 'Publication'),
+  4: text('Enregistrement', 'Registration'),
 }
 
 export type DatasetChoice =

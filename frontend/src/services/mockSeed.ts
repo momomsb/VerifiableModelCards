@@ -1,4 +1,5 @@
 import type { Bytes32Hex } from '../lib/hash.ts'
+import { text, type Localized } from '../lib/i18n.ts'
 import type { DatasetCard, ModelCard } from './api.ts'
 import type { Address, AttestationRecord, DatasetRecord, ModelRecord } from './registry.ts'
 
@@ -205,8 +206,8 @@ export const MOCK_SEED = {
 }
 
 export interface DemoFile {
-  label: string
-  description: string
+  label: Localized
+  description: Localized
   file: File
 }
 
@@ -215,28 +216,28 @@ export function createDemoFiles(): DemoFile[] {
   const file = (content: string, name: string) => new File([content], name)
   return [
     {
-      label: 'Modèle publié',
-      description: 'iris-classifier 1.0.0, card intacte',
+      label: text('Modèle publié', 'Published model'),
+      description: text('iris-classifier 1.0.0, card intacte', 'iris-classifier 1.0.0, card intact'),
       file: file(DEMO_CONTENTS.irisV1Weights, 'iris-classifier-1.0.0.bin'),
     },
     {
-      label: 'Modèle déprécié',
-      description: 'iris-classifier 0.9.0',
+      label: text('Modèle déprécié', 'Deprecated model'),
+      description: text('iris-classifier 0.9.0', 'iris-classifier 0.9.0'),
       file: file(DEMO_CONTENTS.irisV09Weights, 'iris-classifier-0.9.0.bin'),
     },
     {
-      label: 'Card modifiée',
-      description: 'sentiment-fr 1.0.0, card altérée après publication',
+      label: text('Card modifiée', 'Modified card'),
+      description: text('sentiment-fr 1.0.0, card altérée après publication', 'sentiment-fr 1.0.0, card altered after publication'),
       file: file(DEMO_CONTENTS.sentimentWeights, 'sentiment-fr-1.0.0.bin'),
     },
     {
-      label: 'Dataset publié',
-      description: 'iris-demo, card intacte',
+      label: text('Dataset publié', 'Published dataset'),
+      description: text('iris-demo, card intacte', 'iris-demo, card intact'),
       file: file(DEMO_CONTENTS.irisData, 'iris-demo.csv'),
     },
     {
-      label: 'Fichier inconnu',
-      description: 'jamais publié',
+      label: text('Fichier inconnu', 'Unknown file'),
+      description: text('jamais publié', 'never published'),
       file: file(DEMO_CONTENTS.unknownWeights, 'modele-inconnu.bin'),
     },
   ]

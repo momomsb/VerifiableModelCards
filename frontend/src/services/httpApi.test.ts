@@ -76,8 +76,8 @@ describe('createHttpApi', () => {
       code: 'VALIDATION_ERROR',
       status: 422,
       issues: [
-        { field: 'weightsHash', message: 'Hash attendu' },
-        { field: 'metrics', message: 'Champ obligatoire.' },
+        { field: 'weightsHash', message: { fr: 'Hash attendu', en: 'Hash attendu' } },
+        { field: 'metrics', message: { fr: 'Champ obligatoire.', en: 'Required field.' } },
       ],
     })
   })

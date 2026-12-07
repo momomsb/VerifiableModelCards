@@ -1,4 +1,5 @@
 import { isBytes32Hex, type Bytes32Hex } from '../lib/hash.ts'
+import { LocalizedError, sameText, text, type Localized } from '../lib/i18n.ts'
 import type { ModelSummary } from './api.ts'
 
 /*
@@ -136,14 +137,14 @@ export type RegistryErrorCode =
   /** Nœud RPC injoignable ou réponse inattendue. */
   | 'RPC_ERROR'
 
-export class RegistryError extends Error {
+export class RegistryError extends LocalizedError {
   readonly code: RegistryErrorCode
   /** Raison du revert renvoyée par le contrat (code CONTRACT_REVERT). */
   readonly reason?: string
 
   constructor(
     code: RegistryErrorCode,
-    message: string,
+    message: Localized,
     options: { reason?: string; cause?: unknown } = {},
   ) {
     super(message, { cause: options.cause })
@@ -152,6 +153,13 @@ export class RegistryError extends Error {
     this.reason = options.reason
   }
 }
+
+/** Refus d'écriture communs au vrai contrat et au mock. */
+export const WRITE_REFUSED = {
+  noAccount: text('Aucun compte connecté : connectez MetaMask.', 'No account connected: connect MetaMask.'),
+  wrongNetwork: text('Mauvais réseau : passez sur Sepolia pour publier.', 'Wrong network: switch to Sepolia to publish.'),
+  rejected: text('Transaction refusée dans MetaMask.', 'Transaction rejected in MetaMask.'),
+} as const
 
 /**
  * Raisons de revert du contrat ModelRegistry (require), telles que renvoyées par la chaîne.
@@ -172,24 +180,34 @@ export const CONTRACT_REVERT = {
   unauthorized: 'AccessControlUnauthorizedAccount',
 } as const
 
-const REVERT_MESSAGES: Record<string, string> = {
-  [CONTRACT_REVERT.nullHash]: 'empreinte nulle',
-  [CONTRACT_REVERT.datasetAlreadyRegistered]: 'ce dataset est déjà enregistré',
-  [CONTRACT_REVERT.modelAlreadyRegistered]: 'ce fichier de poids est déjà enregistré',
-  [CONTRACT_REVERT.unknownDataset]: "le dataset lié n'existe pas",
-  [CONTRACT_REVERT.unknownParent]: "le modèle parent n'existe pas",
-  [CONTRACT_REVERT.missingMetadata]: 'nom ou adresse de la card manquant',
-  [CONTRACT_REVERT.unknownModel]: "ce modèle n'existe pas",
-  [CONTRACT_REVERT.notCreator]: 'seul le créateur du modèle peut le déprécier',
-  [CONTRACT_REVERT.alreadyDeprecated]: 'ce modèle est déjà déprécié',
-  [CONTRACT_REVERT.missingReport]: "rapport d'audit manquant",
-  [CONTRACT_REVERT.unauthorized]: 'ce compte ne possède pas le rôle requis',
+const REVERT_MESSAGES: Record<string, Localized> = {
+  [CONTRACT_REVERT.nullHash]: text('empreinte nulle', 'the fingerprint is null'),
+  [CONTRACT_REVERT.datasetAlreadyRegistered]: text('ce dataset est déjà enregistré', 'this dataset is already registered'),
+  [CONTRACT_REVERT.modelAlreadyRegistered]: text(
+    'ce fichier de poids est déjà enregistré',
+    'this weights file is already registered',
+  ),
+  [CONTRACT_REVERT.unknownDataset]: text("le dataset lié n'existe pas", 'the linked dataset does not exist'),
+  [CONTRACT_REVERT.unknownParent]: text("le modèle parent n'existe pas", 'the parent model does not exist'),
+  [CONTRACT_REVERT.missingMetadata]: text('nom ou adresse de la card manquant', 'the name or the card address is missing'),
+  [CONTRACT_REVERT.unknownModel]: text("ce modèle n'existe pas", 'this model does not exist'),
+  [CONTRACT_REVERT.notCreator]: text(
+    'seul le créateur du modèle peut le déprécier',
+    'only the creator of the model can deprecate it',
+  ),
+  [CONTRACT_REVERT.alreadyDeprecated]: text('ce modèle est déjà déprécié', 'this model is already deprecated'),
+  [CONTRACT_REVERT.missingReport]: text("rapport d'audit manquant", 'the audit report is missing'),
+  [CONTRACT_REVERT.unauthorized]: text('ce compte ne possède pas le rôle requis', 'this account does not have the required role'),
 }
 
-/** Erreur CONTRACT_REVERT avec un message en français ; `reason` garde la raison brute du contrat. */
+/** Erreur CONTRACT_REVERT avec un message lisible ; `reason` garde la raison brute du contrat. */
 export function revertError(reason: string, cause?: unknown): RegistryError {
-  const text = REVERT_MESSAGES[reason] ?? reason
-  return new RegistryError('CONTRACT_REVERT', `Transaction rejetée par le contrat : ${text}.`, { reason, cause })
+  const why = REVERT_MESSAGES[reason] ?? sameText(reason)
+  return new RegistryError(
+    'CONTRACT_REVERT',
+    text(`Transaction rejetée par le contrat : ${why.fr}.`, `Transaction rejected by the contract: ${why.en}.`),
+    { reason, cause },
+  )
 }
 
 /** Lève INVALID_INPUT si `value` n'est pas un bytes32 ("0x" + 64 hex minuscules). */
@@ -197,7 +215,10 @@ export function assertBytes32(value: string, field: string): asserts value is By
   if (!isBytes32Hex(value)) {
     throw new RegistryError(
       'INVALID_INPUT',
-      `${field} doit être un hash bytes32 : "0x" suivi de 64 caractères hexadécimaux minuscules.`,
+      text(
+        `${field} doit être un hash bytes32 : "0x" suivi de 64 caractères hexadécimaux minuscules.`,
+        `${field} must be a bytes32 hash: "0x" followed by 64 lowercase hexadecimal characters.`,
+      ),
     )
   }
 }
@@ -205,6 +226,9 @@ export function assertBytes32(value: string, field: string): asserts value is By
 /** Lève INVALID_INPUT si `value` n'est pas un identifiant valide (entier ≥ 0). */
 export function assertId(value: bigint, field: string): void {
   if (value < 0n) {
-    throw new RegistryError('INVALID_INPUT', `${field} doit être un entier positif ou nul.`)
+    throw new RegistryError(
+      'INVALID_INPUT',
+      text(`${field} doit être un entier positif ou nul.`, `${field} must be zero or a positive integer.`),
+    )
   }
 }

@@ -34,6 +34,14 @@ En mode réel :
 Le mock reproduit les règles et les raisons de revert du vrai contrat, et les mêmes cards que
 le backend : les tests restent représentatifs.
 
+## Langues
+
+Le bouton de la barre de navigation passe l'interface du français (par défaut) à l'anglais ; le choix
+est retenu dans le navigateur. Les deux versions d'un texte sont écrites côte à côte dans le code :
+`t('Vérifier', 'Verify')`, voir `src/lib/i18n.ts`. Les cards et les données du registre ne sont jamais
+traduites. Les messages du backend sont traduits dans `src/services/backendText.ts`, à compléter si un
+message change dans `backend/app/validation.py` ou `backend/app/main.py`.
+
 ## Scripts
 
 | Commande          | Rôle                                  |

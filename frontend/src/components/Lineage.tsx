@@ -1,6 +1,7 @@
 import { ArrowDown, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useI18n } from '../lib/i18n.ts'
 import type { DatasetRecord, ModelRecord } from '../services/index.ts'
 import { ModelStatusBadge } from './Badge.tsx'
 import { linkClass, panelClass, sectionTitle } from './styles.ts'
@@ -19,21 +20,24 @@ interface LineageProps {
  * n'est pas relié au dataset, car il a pu être entraîné sur un autre.
  */
 export function Lineage({ model, dataset, parent }: LineageProps) {
+  const { t } = useI18n()
+  const no = t('n°\u00a0', '#')
   return (
     <section className="space-y-4">
-      <h2 className={sectionTitle}>Lignée</h2>
+      <h2 className={sectionTitle}>{t('Lignée', 'Lineage')}</h2>
       {/* Téléphone : de haut en bas. Écran plus large : de gauche à droite. */}
       <div className="flex flex-col sm:flex-row sm:items-stretch">
         <dl className="grid min-w-0 flex-1 gap-4 sm:auto-rows-fr">
-          <Source label="Dataset d'entraînement">
+          <Source label={t("Dataset d'entraînement", 'Training dataset')}>
             <Link to={`/datasets/${model.datasetId}`} className={linkClass}>
-              {dataset ? `${dataset.name} (n° ${dataset.id})` : `Dataset n° ${model.datasetId}`}
+              {dataset ? `${dataset.name} (${no}${dataset.id})` : `Dataset ${no}${model.datasetId}`}
             </Link>
           </Source>
           {parent && (
-            <Source label="Modèle parent">
+            <Source label={t('Modèle parent', 'Parent model')}>
               <Link to={`/models/${parent.id}`} className={linkClass}>
-                {parent.name} {parent.version} (n°&nbsp;{parent.id.toString()})
+                {parent.name} {parent.version} ({no}
+                {parent.id.toString()})
               </Link>
               {parent.deprecated && <ModelStatusBadge deprecated />}
             </Source>
@@ -43,11 +47,11 @@ export function Lineage({ model, dataset, parent }: LineageProps) {
         <Connector branches={parent ? 2 : 1} />
 
         <div className="flex min-w-0 flex-1 flex-col justify-center rounded-box bg-brand p-5 text-white sm:self-center">
-          <p>Ce modèle</p>
+          <p>{t('Ce modèle', 'This model')}</p>
           <p className="text-xl font-semibold wrap-anywhere">
             {model.name} {model.version}
           </p>
-          {!parent && <p className="mt-1">Sans modèle parent</p>}
+          {!parent && <p className="mt-1">{t('Sans modèle parent', 'No parent model')}</p>}
         </div>
       </div>
     </section>

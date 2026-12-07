@@ -1,8 +1,9 @@
+import { text, type Localized } from '../lib/i18n.ts'
 import type { CardIntegrity, ModelRecord } from '../services/index.ts'
 
 export interface Warning {
-  title: string
-  text: string
+  title: Localized
+  text: Localized
 }
 
 /**
@@ -13,14 +14,20 @@ export function getWarnings(card: CardIntegrity, model?: ModelRecord): Warning[]
   const warnings: Warning[] = []
   if (model?.deprecated) {
     warnings.push({
-      title: 'Modèle déprécié par son créateur',
-      text: `Il reste vérifiable, mais ne devrait plus être utilisé. Motif : ${model.deprecationReason || 'non indiqué.'}`,
+      title: text('Modèle déprécié par son créateur', 'Model deprecated by its creator'),
+      text: text(
+        `Il reste vérifiable, mais ne devrait plus être utilisé. Motif : ${model.deprecationReason || 'non indiqué.'}`,
+        `It can still be verified, but should no longer be used. Reason: ${model.deprecationReason || 'not given.'}`,
+      ),
     })
   }
   if (card.status === 'mismatch') {
     warnings.push({
-      title: 'Card modifiée depuis son enregistrement',
-      text: "La description publiée en ligne n'est plus celle que le créateur a enregistrée : ne vous y fiez pas.",
+      title: text('Card modifiée depuis son enregistrement', 'Card modified since it was registered'),
+      text: text(
+        "La description publiée en ligne n'est plus celle que le créateur a enregistrée : ne vous y fiez pas.",
+        'The description published online is no longer the one the creator registered: do not rely on it.',
+      ),
     })
   }
   return warnings

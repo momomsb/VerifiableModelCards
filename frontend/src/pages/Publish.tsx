@@ -16,9 +16,9 @@ import {
   type WizardState,
   type WizardStep,
 } from '../hooks/usePublishWizard.ts'
+import { errorText, useI18n, type Localized } from '../lib/i18n.ts'
 import {
   cardFileName,
-  errorMessage,
   getApi,
   getDemoCardHost,
   getRegistry,
@@ -27,32 +27,35 @@ import {
   type RegistryService,
 } from '../services/index.ts'
 
-type Services = { ok: true; registry: RegistryService; api: ApiService; cardHost: CardHost | null } | { ok: false; message: string }
+type Services = { ok: true; registry: RegistryService; api: ApiService; cardHost: CardHost | null } | { ok: false; message: Localized }
 
 function loadServices(): Services {
   try {
     return { ok: true, registry: getRegistry(), api: getApi(), cardHost: getDemoCardHost() }
   } catch (error) {
-    return { ok: false, message: errorMessage(error) }
+    return { ok: false, message: errorText(error) }
   }
 }
 
 export function Publish() {
+  const { t } = useI18n()
   const [services] = useState(loadServices)
 
   return (
     <>
-      <PageHeader title="Publier un modèle">
+      <PageHeader title={t('Publier un modèle', 'Publish a model')}>
         <p>
-          Enregistrez l'empreinte d'un modèle, de sa model card et de son dataset sur Sepolia. Vos fichiers restent sur
-          votre ordinateur : seules leurs empreintes SHA-256 sont envoyées.
+          {t(
+            "Enregistrez l'empreinte d'un modèle, de sa model card et de son dataset sur Sepolia. Vos fichiers restent sur votre ordinateur : seules leurs empreintes SHA-256 sont envoyées.",
+            'Register the fingerprint of a model, its model card and its dataset on Sepolia. Your files stay on your computer: only their SHA-256 fingerprints are sent.',
+          )}
         </p>
       </PageHeader>
       {services.ok ? (
         <PublishWizard {...services} />
       ) : (
         <Alert tone="bad" role="alert">
-          {services.message}
+          {t(services.message)}
         </Alert>
       )}
     </>
@@ -60,6 +63,7 @@ export function Publish() {
 }
 
 function PublishWizard({ registry, api, cardHost }: { registry: RegistryService; api: ApiService; cardHost: CardHost | null }) {
+  const { t } = useI18n()
   const [state, dispatch] = usePublishWizard()
   const { step } = state
   const locked = isLocked(state)
@@ -69,7 +73,7 @@ function PublishWizard({ registry, api, cardHost }: { registry: RegistryService;
     <div>
       <Stepper current={step} reachable={maxReachableStep(state)} onSelect={goTo} disabled={locked} />
       <h2 className="mb-4 font-display text-2xl font-bold text-ink">
-        Étape {step} : {STEP_LABELS[step]}
+        {t(`Étape ${step} : ${STEP_LABELS[step].fr}`, `Step ${step}: ${STEP_LABELS[step].en}`)}
       </h2>
 
       {step === 1 && (
@@ -115,7 +119,7 @@ function PublishWizard({ registry, api, cardHost }: { registry: RegistryService;
             disabled={step === 1 || locked}
             className={secondaryButton}
           >
-            Précédent
+            {t('Précédent', 'Back')}
           </button>
           <button
             type="button"
@@ -123,14 +127,15 @@ function PublishWizard({ registry, api, cardHost }: { registry: RegistryService;
             disabled={!isStepComplete(state, step) || locked}
             className={primaryButton}
           >
-            Suivant : {STEP_LABELS[(step + 1) as WizardStep]}
+            {t('Suivant : ', 'Next: ')}
+            {t(STEP_LABELS[(step + 1) as WizardStep])}
           </button>
         </div>
       )}
       {step === 4 && !locked && (
         <div className="mt-8 border-t border-line pt-6">
           <button type="button" onClick={() => goTo(3)} className={secondaryButton}>
-            Précédent
+            {t('Précédent', 'Back')}
           </button>
         </div>
       )}
